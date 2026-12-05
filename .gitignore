@@ -18,3 +18,6 @@ rag_evaluation_*.png
 notebooks/ragas_*.csv
 notebooks/rag_evaluation_*.csv
 notebooks/rag_evaluation_*.png
+# Hackathon brief and dataset (keep out of git)
+Cahier_des_charges_MindShift3.0_GDSC_EN.pdf
+master_environmental_dataset.csv
