@@ -10,8 +10,20 @@ class VectorDbManager:
     __sparse_embeddings: FastEmbedSparse
     def __init__(self):
         self.__client = QdrantClient(path=config.QDRANT_DB_PATH)
-        self.__dense_embeddings = HuggingFaceEmbeddings(model_name=config.DENSE_MODEL)
+        self.__dense_embeddings = HuggingFaceEmbeddings(
+            model_name=config.DENSE_MODEL,
+            model_kwargs=self._dense_model_kwargs(),
+        )
         self.__sparse_embeddings = FastEmbedSparse(model_name=config.SPARSE_MODEL)
+
+    @staticmethod
+    def _dense_model_kwargs():
+        # Models like Qwen3-Embedding default to bfloat16, which most CPUs run
+        # several times slower than float32. Keep the model default on GPU.
+        import torch
+        if torch.cuda.is_available():
+            return {}
+        return {"model_kwargs": {"dtype": torch.float32}}
 
     def _dense_vector_size(self):
         return len(self.__dense_embeddings.embed_query("test"))
