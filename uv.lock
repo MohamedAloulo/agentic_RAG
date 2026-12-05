@@ -17,7 +17,7 @@ resolution-markers = [
 ]
 
 [[package]]
-name = "agentic-rag-for-dummies"
+name = "agentic-rag"
 version = "2.3.1"
 source = { virtual = "." }
 dependencies = [
