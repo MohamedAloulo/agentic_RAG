@@ -45,6 +45,18 @@ def check_config() -> None:
         _gemini_key()
 
 
+def _rate_limiter(rpm: int):
+    """Pace calls so that no 60 s window holds more than `rpm` of them: a burst of a few,
+    then a steady refill. Calls wait instead of failing with 429 RESOURCE_EXHAUSTED."""
+    if rpm <= 0:
+        return None
+    from langchain_core.rate_limiters import InMemoryRateLimiter
+
+    burst = max(1, min(5, rpm // 3))
+    return InMemoryRateLimiter(requests_per_second=max(rpm - burst, 1) / 60,
+                               check_every_n_seconds=0.2, max_bucket_size=burst)
+
+
 def build_llm():
     """Return a LangChain chat model with tool calling and structured output."""
     if provider() == "gemini":
@@ -56,6 +68,7 @@ def build_llm():
             temperature=config.LLM_TEMPERATURE,
             max_retries=config.LLM_MAX_RETRIES,
             timeout=config.LLM_TIMEOUT_S,
+            rate_limiter=_rate_limiter(config.GEMINI_RPM),
         )
 
     from langchain_ollama import ChatOllama

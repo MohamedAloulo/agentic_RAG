@@ -36,6 +36,9 @@ LLM_PROVIDER = os.environ.get("LLM_PROVIDER", "gemini")
 GEMINI_MODEL = os.environ.get("GEMINI_MODEL", "gemini-3.5-flash-lite")
 LLM_TIMEOUT_S = float(os.environ.get("LLM_TIMEOUT_S", "60"))
 LLM_MAX_RETRIES = int(os.environ.get("LLM_MAX_RETRIES", "2"))
+# Gemini calls per minute this process may make (one chat turn makes several). 15 fits the
+# free tier; raise it on a paid tier, 0 = no client-side limit.
+GEMINI_RPM = int(os.environ.get("GEMINI_RPM", "15"))
 LLM_MODEL = os.environ.get("LLM_MODEL", "granite4.1:8b")  # Ollama model
 OLLAMA_BASE_URL = os.environ.get("OLLAMA_BASE_URL", "http://localhost:11434")
 JUDGE_MODEL = "ministral-3:3b-instruct-2512-q8_0"
