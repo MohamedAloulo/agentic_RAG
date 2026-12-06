@@ -30,6 +30,7 @@ TASKS: dict[str, str] = {
     "factual": "score_factual",
 }
 LENGTHS = ("Short", "Medium", "Long")
+OUTPUT_TOKENS = {"Short": 300, "Medium": 1000, "Long": 1500}  # dataset `Query Length` per category
 REASONING_LEVELS = ("default", "minimal", "low", "medium", "high")
 
 # Columns the engine relies on. If prepare.py drifts from the contract, fail loudly.
