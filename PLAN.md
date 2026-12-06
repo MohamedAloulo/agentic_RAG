@@ -342,6 +342,7 @@ Jenkins uses this as a quality gate.
 | `GET /health` | liveness, always 200 |
 | `GET /ready` | 200 once the Parquet files are loaded |
 | `GET /models?task=&length=` | dropdowns and comparison table |
+| `GET /spec/example` | the demo spec as JSON, to prefill the form |
 | `POST /evaluate` | body = spec JSON → report (works without Ollama) |
 | `POST /chat` | `{thread_id, message}` → `{answer, needs_clarification, question}` |
 | `GET /metrics` | Prometheus metrics, plus `greenspec_specs_evaluated_total` and `greenspec_co2_saved_kg` |
