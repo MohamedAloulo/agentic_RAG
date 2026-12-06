@@ -271,15 +271,15 @@ This work can start before 3.A is finished, because the column names above are t
 project: Acme support app
 baseline_model: GPT-5 (high)
 budget:
-  max_co2_kg_per_year: 500          # business
+  max_co2_kg_per_year: 5000         # business
 use_cases:
   - id: faq_bot
     business:
       requests_per_day: 50000
-      min_quality: 0.85             # share of the best model's score for this task (0-1)
+      min_quality: 0.70             # share of the best model's score for this task (0-1)
     design:
       answer_length: Short          # Short | Medium | Long
-      max_response_s: 4             # full answer, not just first token
+      max_response_s: 15            # full answer, not just first token (strong models need 12-30 s at Short)
     dev:
       task: general                 # general|reasoning|coding|agentic|instruction|long_context|factual
       allowed_providers: [OpenAI, Google, Anthropic, Meta]
