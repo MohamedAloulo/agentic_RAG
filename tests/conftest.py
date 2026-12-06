@@ -12,6 +12,8 @@ import os
 
 # Tests never load the real chat agent (embedding model, Qdrant, Ollama).
 os.environ.setdefault("GREENSPEC_AGENT_WARMUP", "false")
+# ... and never read greenspec/.env (the real Gemini key stays out of the tests).
+os.environ["GREENSPEC_LOAD_DOTENV"] = "false"
 
 import pandas as pd
 import pytest

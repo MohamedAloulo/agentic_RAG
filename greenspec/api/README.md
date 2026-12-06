@@ -1,6 +1,6 @@
 # GreenSpec API
 
-FastAPI app in [`main.py`](main.py). Everything except `/chat` works **without Ollama**:
+FastAPI app in [`main.py`](main.py). Everything except `/chat` works **without the LLM**:
 the numbers come from the decision engine ([`../decision/README.md`](../decision/README.md)).
 
 ## Run
@@ -19,10 +19,36 @@ Interactive docs: http://localhost:8000/docs (Swagger) and http://localhost:8000
 | `GREENSPEC_CORS_ORIGINS` | `http://localhost:5173,http://127.0.0.1:5173` | comma-separated origins allowed to call the API (the Vite dev server) |
 | `GREENSPEC_AGENT_WARMUP` | `true` | load the chat agent in a background thread at startup (`false`: load on the first `/chat`) |
 | `GREENSPEC_DOWNLOAD_PAPER` | `true` | let the agent download the paper from arXiv when it is missing from `knowledge/` |
-| `LLM_MODEL`, `OLLAMA_BASE_URL` | `granite4.1:8b`, `http://localhost:11434` | the chat model and where Ollama runs (in Docker: `http://ollama:11434`) |
+| `LLM_PROVIDER` | `gemini` | chat model provider: `gemini` or `ollama` (local, no key) |
+| `GEMINI_MODEL` | `gemini-3.5-flash-lite` | Gemini model id |
+| `GOOGLE_API_KEY` | (none) | **server secret**, see [Gemini API key](#gemini-api-key). Without it `/chat` returns 503 with "GOOGLE_API_KEY is not set"; everything else works |
+| `LLM_TIMEOUT_S`, `LLM_MAX_RETRIES` | `60`, `2` | per-call timeout and retries for Gemini |
+| `GREENSPEC_CHAT_RATE_LIMIT` | `20` | `/chat` messages per minute per client IP (`0` = no limit); above it, `429` with `Retry-After` |
+| `LLM_MODEL`, `OLLAMA_BASE_URL` | `granite4.1:8b`, `http://localhost:11434` | with `LLM_PROVIDER=ollama`: the model and where Ollama runs |
+
+Settings are read from the environment, then from `greenspec/.env` (copy
+[`../.env.example`](../.env.example)); real environment variables win over the file.
 
 The app starts even when the data files are missing: `/health` stays 200, `/ready` returns
 503, and data endpoints return 503 with the command to run.
+
+## Gemini API key
+
+The key is a server secret. The browser only talks to this API; the API calls Gemini.
+
+- Put it in `greenspec/.env` (`GOOGLE_API_KEY=...`). The file is gitignored
+  (`tests/test_security.py` checks it) and excluded from Docker images by `.dockerignore`.
+  In production pass it as an environment variable or a Docker/Kubernetes secret instead.
+- Never give it to the frontend: no `VITE_*` variable, no endpoint returns it.
+- It is read only in `rag_agent/llm.py`, held as a `SecretStr`, and never logged.
+- Errors from the provider (which can quote a request URL with `key=...`) never reach a
+  client: `/chat` answers `503` with a generic message and an error id, and the details go
+  to the server log under that id, with the key and any `AIza...` string replaced by
+  `[REDACTED]` ([`security.py`](security.py), a filter on every log handler).
+- `/chat` is rate-limited per client IP so nobody can burn the quota. Behind a reverse
+  proxy, start uvicorn with `--proxy-headers --forwarded-allow-ips=<proxy ip>` so the limit
+  sees the real client address.
+- In Google AI Studio, restrict the key to the Generative Language API and set a quota.
 
 ## Endpoints
 
@@ -33,7 +59,7 @@ The app starts even when the data files are missing: `/health` stays 200, `/read
 | `GET /models?task=&length=` | dropdowns and comparison table | `200`, `422` for an unknown task or length, `503` |
 | `GET /spec/example` | the demo spec (`examples/spec.yaml`) as JSON, to prefill the form | `200` |
 | `POST /evaluate?days=365` | spec JSON → report | `200`, `422` invalid spec, `503` |
-| `POST /chat` | talk to the agent | `200`, `422` empty message, `503` agent loading / Ollama unreachable |
+| `POST /chat` | talk to the agent | `200`, `422` empty message, `429` rate limit, `503` agent loading / not configured / provider failed |
 | `GET /chat/status` | `ready`, `loading`, `not loaded` or `error` (with the reason) | `200` |
 | `DELETE /chat/{thread_id}` | forget a conversation | `200`, `503` |
 | `GET /metrics` | Prometheus metrics | `200` text |
@@ -113,9 +139,9 @@ FastAPI's own 422 (for example a body that is not JSON) has the usual
 ```
 
 The agent loads in a background thread at startup (embedding model, Qdrant, knowledge
-ingestion). Until it is ready, `/chat` waits for it on the first call. If loading fails or
-Ollama is not reachable, `/chat` returns `503` with the reason and the rest of the API keeps
-working. Conversations live in memory and are lost on restart. Details:
+ingestion). Until it is ready, `/chat` waits for it on the first call. If the key is
+missing, `/chat` and `/chat/status` say so. Any other failure (provider down, quota, bad
+key) returns `503` with an error id only; the rest of the API keeps working. Conversations live in memory and are lost on restart. Details:
 [`../rag_agent/README.md`](../rag_agent/README.md).
 
 ### `GET /metrics`
@@ -139,4 +165,6 @@ uv run pytest tests/test_api.py -q
 
 `tests/test_api.py` uses `TestClient` on the synthetic dataset. It checks every endpoint,
 the 422 / 503 cases, the CORS header for `http://localhost:5173`, and that `/metrics`
-contains `greenspec_`.
+contains `greenspec_`. `tests/test_security.py` checks that the key never appears in a
+response, a log line, a tracked file, and that `.env` is gitignored and docker-ignored,
+plus the rate limit.

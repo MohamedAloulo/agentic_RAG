@@ -81,7 +81,12 @@ def ensure_knowledge(rag_system, download: bool = True) -> tuple[int, int]:
     if not files:
         print("No knowledge files to ingest.")
         return 0, 0
-    added, skipped = DocumentManager(rag_system).add_documents([str(p) for p in files])
+    manager = DocumentManager(rag_system)
+    for path in files:  # an edited note (methodology.md, data_dictionary.md) is indexed again
+        if manager.is_stale(path):
+            print(f"Re-indexing {path.name} (changed since it was ingested).")
+            manager.remove_document(path)
+    added, skipped = manager.add_documents([str(p) for p in files])
     print(f"✓ Knowledge base: {added} added, {skipped} already there or failed.")
     return added, skipped
 

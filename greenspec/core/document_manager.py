@@ -65,6 +65,22 @@ class DocumentManager:
             
         return added, skipped
     
+    def remove_document(self, source_path):
+        """Remove one document from the index (chunks, parents, Markdown copy) so it can be re-added."""
+        source_path = Path(source_path)
+        self.rag_system.vector_db.delete_source(self.rag_system.collection_name, source_path.name)
+        self.rag_system.parent_store.delete_document(source_path.stem)
+        md_path = self.markdown_dir / f"{source_path.stem}.md"
+        if md_path.exists():
+            md_path.unlink()
+
+    def is_stale(self, source_path) -> bool:
+        """True when a Markdown source was edited after it was ingested."""
+        source_path = Path(source_path)
+        md_path = self.markdown_dir / f"{source_path.stem}.md"
+        return (source_path.suffix.lower() == ".md" and md_path.exists()
+                and md_path.read_bytes() != source_path.read_bytes())
+
     def get_markdown_files(self):
         sources = self.rag_system.parent_store.list_sources()
         if sources:

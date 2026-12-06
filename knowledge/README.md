@@ -8,6 +8,7 @@ comes from). Every number it gives comes from the data tools, not from these fil
 |---|---|---|
 | `how_hungry_is_ai_2505.09598v6.pdf` | downloaded from arXiv by `greenspec/scripts/ingest_knowledge.py` the first time it runs | no (gitignored) |
 | `data_dictionary.md` | copied from `greenspec/data/data_dictionary.md`, written by `prepare.py` | yes |
+| `methodology.md` | written by the team: the paper's energy, water and carbon formulas in clean text, checked against the dataset, and how GreenSpec scales them to a deployment | yes |
 
 Ingest (from the repo root; the API also does it when the agent starts):
 
