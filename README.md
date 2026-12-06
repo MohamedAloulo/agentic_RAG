@@ -516,8 +516,6 @@ Retrieval, chunking and agent tuning are documented in [`greenspec/README.md`](g
 
 MIT. See [LICENSE](LICENSE).
 
-The agentic RAG core (LangGraph graph, parent/child chunking, hybrid retrieval, Gradio UI, notebooks) comes from [agentic-rag-for-dummies](https://github.com/GiovanniPasq/agentic-rag-for-dummies) by Giovanni Pasqualino, MIT licensed; the original copyright notice is kept.
-
 <div align="center">
 
 If GreenSpec helped you ship a lighter LLM feature, a star ⭐️ would mean a lot :)
