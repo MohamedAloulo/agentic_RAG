@@ -89,6 +89,11 @@ def ensure_knowledge(rag_system, download: bool = True) -> tuple[int, int]:
 def main() -> int:
     from core.rag_system import RAGSystem
 
+    # The RAG code prints "✓"; a Windows console (cp1252) cannot encode it.
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(errors="replace")
+
     rag = RAGSystem()
     rag.vector_db.create_collection(rag.collection_name)
     download = os.environ.get("GREENSPEC_DOWNLOAD_PAPER", "true").lower() != "false"

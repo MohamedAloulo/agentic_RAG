@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import logging
 import os
+import sys
 import threading
 
 log = logging.getLogger("greenspec.agent")
@@ -31,6 +32,11 @@ def warmup_enabled() -> bool:
 
 
 def _load():
+    # The RAG code prints "✓"; on a Windows console (cp1252) that raises UnicodeEncodeError.
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(errors="replace")
+
     from core.chat_interface import ChatInterface
     from core.rag_system import RAGSystem
     from scripts.ingest_knowledge import ensure_knowledge
