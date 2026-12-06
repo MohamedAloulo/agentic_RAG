@@ -299,7 +299,7 @@ Jenkins uses this as a quality gate.
    - `footprint_at_scale`
    - `eco_ranking`
 4. **Prompts.** Numbers only from data tools; state the length, the snapshot date and the ± range; use `search_child_chunks` only to explain the method (the paper); ask for missing constraints.
-**Decisions taken while building it:** the agent always asks for the quality floor and the maximum wait before recommending (never assumes them); the paper is downloaded from arXiv at ingestion, not committed (CC BY 4.0, credited in `knowledge/README.md`); `nodes.py` forces "call a tool first" instead of "call `search_child_chunks` first". Details: `greenspec/rag_agent/README.md`.
+**Decisions taken while building it:** the agent always asks for the quality floor and the maximum wait before recommending (never assumes them); the paper is downloaded from arXiv at ingestion, not committed (CC BY 4.0, credited in `knowledge/README.md`); `nodes.py` forces "call a tool first" instead of "call `search_child_chunks` first"; the chat model is **Gemini (`gemini-3.5-flash-lite`) by default**, with Ollama kept as an option (`LLM_PROVIDER`), because the local 8B model took minutes per answer on the team's GPUs. The Gemini key is a server secret (`greenspec/.env`, gitignored and docker-ignored); `/chat` never returns provider errors, logs are redacted and `/chat` is rate-limited per client. `knowledge/methodology.md` gives the formulas in clean text. Details: `greenspec/rag_agent/README.md`, `greenspec/api/README.md`.
 
 5. **Done when** the agent answers these three questions correctly:
    - "Which model for a short FAQ bot at 50k requests/day?"

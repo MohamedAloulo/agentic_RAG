@@ -61,7 +61,7 @@ class ChatInterface:
 
     def _handle_system_node(self, chunk, node, response_messages, system_node_buffer):
         """Update (or create) the collapsible system-node message and surface any clarification."""
-        system_node_buffer[node] = system_node_buffer.get(node, "") + chunk.content
+        system_node_buffer[node] = system_node_buffer.get(node, "") + chunk.text
         buffer = system_node_buffer[node]
         title  = SYSTEM_NODE_CONFIG[node]["title"]
         content = format_rewrite_content(buffer) if node == "rewrite_query" else buffer
@@ -99,8 +99,8 @@ class ChatInterface:
         """Fill in the tool result inside the matching collapsible message."""
         idx = active_tool_calls.get(chunk.tool_call_id)
         if idx is not None:
-            preview = str(chunk.content)[:300]
-            suffix  = "\n..." if len(str(chunk.content)) > 300 else ""
+            preview = chunk.text[:300]
+            suffix  = "\n..." if len(chunk.text) > 300 else ""
             response_messages[idx]["content"] = f"```\n{preview}{suffix}\n```"
 
     def _handle_llm_token(self, chunk, node, response_messages):
@@ -108,7 +108,7 @@ class ChatInterface:
         last = response_messages[-1] if response_messages else None
         if not (last and last.get("role") == "assistant" and "metadata" not in last):
             response_messages.append(make_message(""))
-        response_messages[-1]["content"] += chunk.content
+        response_messages[-1]["content"] += chunk.text
 
     def chat(self, message, history):
         """Generator that streams Gradio chat message dicts."""
@@ -134,7 +134,7 @@ class ChatInterface:
             for chunk, metadata in self.rag_system.agent_graph.stream(stream_input, config=config, stream_mode="messages"):
                 node = metadata.get("langgraph_node", "")
 
-                if node in SYSTEM_NODES and isinstance(chunk, AIMessageChunk) and chunk.content:
+                if node in SYSTEM_NODES and isinstance(chunk, AIMessageChunk) and chunk.text:
                     self._handle_system_node(chunk, node, response_messages, system_node_buffer)
 
                 elif hasattr(chunk, "tool_calls") and chunk.tool_calls:
@@ -143,7 +143,7 @@ class ChatInterface:
                 elif isinstance(chunk, ToolMessage):
                     self._handle_tool_result(chunk, response_messages, active_tool_calls)
 
-                elif isinstance(chunk, AIMessageChunk) and chunk.content and node in FINAL_RESPONSE_NODES:
+                elif isinstance(chunk, AIMessageChunk) and chunk.text and node in FINAL_RESPONSE_NODES:
                     self._handle_llm_token(chunk, node, response_messages)
 
                 else:
@@ -187,8 +187,8 @@ class ChatInterface:
         state = graph.get_state(config)
         log_chat_end(getattr(state, "values", state))
         messages = state.values.get("messages", [])
-        last_ai = next((m for m in reversed(messages) if isinstance(m, AIMessage) and m.content), None)
-        text = str(last_ai.content).strip() if last_ai else ""
+        last_ai = next((m for m in reversed(messages) if isinstance(m, AIMessage) and m.text.strip()), None)
+        text = last_ai.text.strip() if last_ai else ""
 
         if state.next:  # paused before request_clarification
             question = text or "Could you give more details?"

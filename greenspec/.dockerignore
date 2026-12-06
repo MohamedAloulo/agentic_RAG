@@ -1,0 +1,19 @@
+# Secrets stay out of every image: pass them at run time (docker run --env-file / secrets).
+.env
+**/.env
+.env.*
+!.env.example
+**/.env.*
+!**/.env.example
+
+# Local state and build noise
+.git
+.venv
+venv
+**/__pycache__
+.pytest_cache
+qdrant_db
+parent_store
+markdown_docs
+reports
+frontend/node_modules

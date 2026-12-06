@@ -68,6 +68,13 @@ class VectorDbManager:
         except Exception as e:
             raise RuntimeError(f"Unable to delete Qdrant collection '{collection_name}'.") from e
 
+    def delete_source(self, collection_name, source_name) -> None:
+        """Delete every chunk whose metadata.source is `source_name`."""
+        if not self.__client.collection_exists(collection_name):
+            return
+        self.__client.delete(collection_name, points_selector=qmodels.FilterSelector(filter=qmodels.Filter(
+            must=[qmodels.FieldCondition(key="metadata.source", match=qmodels.MatchValue(value=source_name))])))
+
     def get_collection(self, collection_name) -> QdrantVectorStore:
         try:
             return QdrantVectorStore(

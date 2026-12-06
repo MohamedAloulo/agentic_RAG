@@ -8,13 +8,22 @@ them or ask the user for a missing constraint, instead of crashing the graph.
 
 from __future__ import annotations
 
-from typing import Optional, Union
+from typing import Annotated, Optional, Union
 
 from langchain_core.tools import tool
+from pydantic import BeforeValidator
 
 import config
 from core.execution_logger import log_tool_end, log_tool_start
 from decision import engine
+
+def _split_names(value):
+    """Accept "OpenAI, Google" as well as ["OpenAI", "Google"]; the schema stays a list."""
+    return [p.strip() for p in value.split(",")] if isinstance(value, str) else value
+
+
+# A list in the tool schema (what Gemini and Ollama see); a comma-separated string is tolerated.
+NameList = Annotated[list[str], BeforeValidator(_split_names)]
 
 TASK_HELP = ("general (chat, FAQ, support), reasoning (analysis, math, science), coding, "
              "agentic (tool use, multi-step), instruction (strict formats), "
@@ -76,7 +85,7 @@ def _guard(name: str, args: dict, fn):
 
 @tool
 def recommend_model(task: str, answer_length: str, requests_per_day: int, min_quality: float,
-                    max_response_s: Optional[float] = None, allowed_providers: Optional[Union[list[str], str]] = None,
+                    max_response_s: Optional[float] = None, allowed_providers: Optional[NameList] = None,
                     reasoning_level: str = "any") -> str:
     """Pick the lowest-energy LLM that still meets a quality floor, and compare it to the baseline.
 
@@ -124,7 +133,7 @@ def recommend_model(task: str, answer_length: str, requests_per_day: int, min_qu
 
 
 @tool
-def compare_models(models: Union[list[str], str], answer_length: str, requests_per_day: Optional[int] = None) -> str:
+def compare_models(models: NameList, answer_length: str, requests_per_day: Optional[int] = None) -> str:
     """Compare named models side by side: quality scores, energy, carbon, water and wait time per query.
 
     Use this when the user names two or more models, e.g. "compare GPT-5 (high) and GPT-5 (minimal)".

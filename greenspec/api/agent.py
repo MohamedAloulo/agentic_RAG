@@ -1,6 +1,6 @@
 """The chat agent behind POST /chat, loaded once per process.
 
-Loading is slow (embedding model, Qdrant, knowledge ingestion) and needs Ollama to answer,
+Loading is slow (embedding model, Qdrant, knowledge ingestion) and needs the LLM provider (Gemini or Ollama) to answer,
 so it is kept out of the request path of every other endpoint:
 - the heavy imports happen only here, on first use;
 - the API starts it in a background thread at startup (GREENSPEC_AGENT_WARMUP, default on),
@@ -15,6 +15,8 @@ import os
 import sys
 import threading
 
+from api.security import redact
+
 log = logging.getLogger("greenspec.agent")
 
 _lock = threading.Lock()
@@ -24,7 +26,17 @@ _loading = False
 
 
 class AgentUnavailable(RuntimeError):
-    pass
+    """The agent cannot answer. The message is safe to show to a client."""
+
+
+def _safe_reason(exc: BaseException) -> str:
+    """What a client may see about a load failure: config errors are written to be shown
+    (they never contain secrets); anything else stays in the server log."""
+    from rag_agent.llm import LLMConfigError
+
+    if isinstance(exc, LLMConfigError):
+        return str(exc)
+    return f"{type(exc).__name__} while loading the agent (details are in the server log)."
 
 
 def warmup_enabled() -> bool:
@@ -36,6 +48,10 @@ def _load():
     for stream in (sys.stdout, sys.stderr):
         if hasattr(stream, "reconfigure"):
             stream.reconfigure(errors="replace")
+
+    # Fail fast (before loading the embedding model) when the provider or its key is missing.
+    from rag_agent.llm import check_config
+    check_config()
 
     from core.chat_interface import ChatInterface
     from core.rag_system import RAGSystem
@@ -61,8 +77,8 @@ def get_chat():
                 _last_error = None
                 log.info("Chat agent ready.")
             except Exception as e:
-                _last_error = f"{type(e).__name__}: {e}"
-                log.exception("Chat agent failed to load")
+                _last_error = _safe_reason(e)
+                log.error("Chat agent failed to load: %s: %s", type(e).__name__, redact(e))
                 raise AgentUnavailable(_last_error) from e
             finally:
                 _loading = False

@@ -34,7 +34,7 @@ def _retrieval_contexts(messages) -> list[str]:
     for message in messages:
         if not isinstance(message, ToolMessage):
             continue
-        content = str(message.content).strip()
+        content = message.text.strip()
         if content and not content.startswith(ignored_prefixes):
             parts = content.split(CHILD_CHUNK_SEPARATOR) if message.name == "search_child_chunks" else [content]
             contexts.extend(part for part in parts if part)
@@ -44,7 +44,7 @@ def _format_conversation(messages) -> str:
     lines = []
     for msg in messages:
         role = "User" if isinstance(msg, HumanMessage) else "Assistant"
-        lines.append(f"{role}: {msg.content}")
+        lines.append(f"{role}: {msg.text}")
     return "\n".join(lines)
 
 def _remove_messages_not_in(messages, keep_ids):
@@ -69,7 +69,7 @@ def _recent_conversation(messages, pending_query="") -> list:
     if pending_query:
         for index in range(len(recent_messages) - 1, -1, -1):
             msg = recent_messages[index]
-            if isinstance(msg, HumanMessage) and str(msg.content).strip() == pending_query:
+            if isinstance(msg, HumanMessage) and msg.text.strip() == pending_query:
                 return recent_messages[:index]
 
     return recent_messages
@@ -104,12 +104,12 @@ def summarize_history(state: State, llm):
         SystemMessage(content=get_conversation_summary_prompt()),
         HumanMessage(content=conversation),
     ])
-    updates["conversation_summary"] = summary_response.content.strip()
+    updates["conversation_summary"] = summary_response.text.strip()
     return updates
 
 def rewrite_query(state: State, llm):
     last_message = state["messages"][-1]
-    current_query = str(last_message.content).strip()
+    current_query = last_message.text.strip()
     conversation_summary = state.get("conversation_summary", "").strip()
     pending_query = state.get("pendingQuery", "").strip()
     pending_clarifications = state.get("pendingClarifications", [])
@@ -276,13 +276,13 @@ def compress_context(state: AgentState, llm):
             if getattr(msg, "tool_calls", None):
                 calls = ", ".join(f"{tc['name']}({tc['args']})" for tc in msg.tool_calls)
                 tool_calls_info = f" | Tool calls: {calls}"
-            conversation_text += f"[ASSISTANT{tool_calls_info}]\n{msg.content or '(tool call only)'}\n\n"
+            conversation_text += f"[ASSISTANT{tool_calls_info}]\n{msg.text or '(tool call only)'}\n\n"
         elif isinstance(msg, ToolMessage):
             tool_name = getattr(msg, "name", "tool")
             conversation_text += f"[TOOL RESULT — {tool_name}]\n{msg.content}\n\n"
 
     summary_response = llm.invoke([SystemMessage(content=get_context_compression_prompt()), HumanMessage(content=conversation_text)])
-    new_summary = summary_response.content
+    new_summary = summary_response.text
 
     retrieved_ids: Set[str] = state.get("retrieval_keys", set())
     if retrieved_ids:
@@ -300,8 +300,8 @@ def compress_context(state: AgentState, llm):
 
 def collect_answer(state: AgentState):
     last_message = state["messages"][-1]
-    is_valid = isinstance(last_message, AIMessage) and last_message.content and not last_message.tool_calls
-    answer = last_message.content if is_valid else "Unable to generate an answer."
+    is_valid = isinstance(last_message, AIMessage) and last_message.text.strip() and not last_message.tool_calls
+    answer = last_message.text if is_valid else "Unable to generate an answer."
     return {
         "final_answer": answer,
         "agent_answers": [{
@@ -331,4 +331,4 @@ def aggregate_answers(state: State, llm):
 
     user_message = HumanMessage(content=f"""Original user question: {state["originalQuery"]}\nRetrieved answers:{formatted_answers}""")
     synthesis_response = llm.invoke([SystemMessage(content=get_aggregation_prompt()), user_message])
-    return {"messages": removals + [AIMessage(content=synthesis_response.content)]}
+    return {"messages": removals + [AIMessage(content=synthesis_response.text)]}

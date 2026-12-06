@@ -29,6 +29,12 @@ class ParentStoreManager:
             if file_path.exists():
                 file_path.unlink()
 
+    def delete_document(self, doc_name: str) -> None:
+        """Delete the parent chunks of one document (ids are <doc_name>_p<n>)."""
+        for file_path in self.__store_path.glob(f"{doc_name}_p*.json"):
+            if re.fullmatch(rf"{re.escape(doc_name)}_p\d+", file_path.stem):
+                file_path.unlink()
+
     def load(self, parent_id: str) -> Dict:
         file_path = self.__store_path / (
             parent_id if parent_id.lower().endswith(".json") else f"{parent_id}.json"
