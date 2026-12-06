@@ -2,7 +2,7 @@
 
     uv run uvicorn api.main:app --app-dir greenspec --port 8000
 
-Everything here except /chat works without Ollama: numbers come from the
+Everything here except /chat works without the LLM: numbers come from the
 decision engine (pandas), never from the LLM. The chat agent loads in the
 background (api/agent.py) and never blocks the other endpoints.
 """
@@ -18,7 +18,7 @@ from pathlib import Path
 from typing import Literal
 
 import yaml
-from fastapi import Body, FastAPI, HTTPException, Query
+from fastapi import Body, FastAPI, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
@@ -26,6 +26,7 @@ from prometheus_client import Counter, Gauge
 from prometheus_fastapi_instrumentator import Instrumentator
 
 from api import agent
+from api.security import RateLimiter, install_log_redaction, public_error, redact
 from decision import engine
 from decision.evaluate import evaluate_spec
 from decision.spec import SpecError
@@ -35,6 +36,10 @@ log = logging.getLogger("greenspec.api")
 EXAMPLE_SPEC_PATH = Path(__file__).resolve().parents[2] / "examples" / "spec.yaml"
 CORS_ORIGINS = [o.strip() for o in os.environ.get(
     "GREENSPEC_CORS_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173").split(",") if o.strip()]
+
+# /chat calls a paid LLM API: limit each client (requests per minute, 0 = no limit).
+CHAT_RATE_LIMIT = int(os.environ.get("GREENSPEC_CHAT_RATE_LIMIT", "20"))
+chat_limiter = RateLimiter(CHAT_RATE_LIMIT, window_s=60)
 
 TaskParam = Literal["general", "reasoning", "coding", "agentic", "instruction", "long_context", "factual"]
 LengthParam = Literal["Short", "Medium", "Long"]
@@ -50,6 +55,7 @@ CO2_SAVED_KG_TOTAL = Counter(
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    install_log_redaction()  # uvicorn's handlers exist now; no secret reaches the logs
     # Warm the Parquet cache so the first request is fast. Never fail startup:
     # /health must stay up and /ready reports whether the data is there.
     if engine.is_ready():
@@ -159,15 +165,22 @@ class ChatResponse(BaseModel):
 
 
 @app.post("/chat", tags=["agent"], response_model=ChatResponse)
-def chat(req: ChatRequest):
-    """Talk to the GreenSpec agent (needs Ollama).
+def chat(req: ChatRequest, request: Request):
+    """Talk to the GreenSpec agent (needs the LLM provider: Gemini by default).
 
     When a constraint is missing (for example the quality floor), the agent asks for it:
     `needs_clarification` is true and `question` holds the question. Send the user's reply
     with the same `thread_id` to continue.
 
-    - 503: the agent is still loading, or Ollama / the models are not reachable.
+    - 429: too many messages from this client (GREENSPEC_CHAT_RATE_LIMIT per minute).
+    - 503: the agent is still loading or not configured, or the LLM provider failed. The
+      message never contains provider details; it gives an error id found in the server log.
     """
+    client = request.client.host if request.client else "unknown"
+    wait = chat_limiter.check(client)
+    if wait is not None:
+        raise HTTPException(status_code=429, detail="Too many chat messages; try again shortly.",
+                            headers={"Retry-After": str(max(1, round(wait)))})
     thread_id = req.thread_id or str(uuid.uuid4())
     try:
         chat_interface = agent.get_chat()
@@ -176,10 +189,10 @@ def chat(req: ChatRequest):
     try:
         result = chat_interface.ask(thread_id, req.message)
     except ValueError as e:
-        raise HTTPException(status_code=422, detail=str(e)) from None
-    except Exception as e:  # Ollama down, model not pulled, ...
-        log.exception("chat failed")
-        raise HTTPException(status_code=503, detail=f"The chat agent failed: {type(e).__name__}: {e}") from None
+        raise HTTPException(status_code=422, detail=redact(e)) from None
+    except Exception as e:  # provider down, quota, timeout, ...
+        _, message = public_error(e, "The chat agent")
+        raise HTTPException(status_code=503, detail=message) from None
     return ChatResponse(thread_id=thread_id, **result)
 
 

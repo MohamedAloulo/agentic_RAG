@@ -172,8 +172,10 @@ def test_chat_503_when_agent_cannot_load(monkeypatch):
     monkeypatch.setattr(agent, "_load", boom)
     with TestClient(app) as client:
         r = client.post("/chat", json={"message": "hi"})
-        assert r.status_code == 503 and "Ollama not reachable" in r.json()["detail"]
-        assert client.get("/chat/status").json()["agent"] == "error"
+        assert r.status_code == 503
+        assert "Ollama not reachable" not in r.json()["detail"]  # details stay in the server log
+        status = client.get("/chat/status").json()
+        assert status["agent"] == "error" and "Ollama not reachable" not in status["error"]
         assert client.get("/health").status_code == 200  # the rest of the API is unaffected
 
 

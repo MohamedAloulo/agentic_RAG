@@ -5,8 +5,22 @@ constraints, and calls the decision engine. **It never produces a number itself*
 number comes from a data tool, which calls `decision/engine.py`. Document search is only
 used to explain the method.
 
-Needs Ollama (`config.LLM_MODEL`, default `granite4.1:8b`, at `OLLAMA_BASE_URL`). Everything
-else in GreenSpec (`/evaluate`, the CLI) works without it.
+## Chat model
+
+[`llm.py`](llm.py) builds it from `LLM_PROVIDER` (team decision, 2026-12-06):
+
+| Provider | Model | Needs |
+|---|---|---|
+| `gemini` (default) | `GEMINI_MODEL`, default `gemini-3.5-flash-lite` | `GOOGLE_API_KEY` on the server (`greenspec/.env`) |
+| `ollama` | `LLM_MODEL`, default `granite4.1:8b`, at `OLLAMA_BASE_URL` | a local Ollama; slow on a small GPU |
+
+The key is read only in `llm.py`, as a `SecretStr`. A missing key is an `LLMConfigError`
+raised before the embedding model loads, so `/chat/status` explains it at once. Key safety
+in the API: [`../api/README.md`](../api/README.md#gemini-api-key). Everything else in
+GreenSpec (`/evaluate`, the CLI) works without an LLM.
+
+List types in the data tools are `list[str]` that also accept a comma-separated string,
+because Gemini's function schema doesn't take `Union` types.
 
 ## Flow
 
@@ -68,7 +82,9 @@ to call *a* tool first: a data tool for numbers, or the search for the method (t
 
 `knowledge/` (see [`knowledge/README.md`](../../knowledge/README.md)): the paper
 *How Hungry is AI?* (arXiv 2505.09598v6, CC BY 4.0), downloaded from arXiv on first
-ingestion (not committed), and `data_dictionary.md`, copied from `greenspec/data/`.
+ingestion (not committed), `data_dictionary.md`, copied from `greenspec/data/`, and
+`methodology.md`, the paper's formulas in clean text (the PDF's equations come out garbled
+when converted, which led the model to a wrong water formula) plus how GreenSpec scales them.
 
 ```powershell
 uv run python greenspec/scripts/ingest_knowledge.py
@@ -88,7 +104,7 @@ paused graph. The Gradio UI keeps its single default thread.
 
 ## Acceptance questions (PLAN.md §3.C)
 
-To run once the real data files exist (`prepare.py`) and Ollama has the model:
+To run once the real data files exist (`prepare.py`) and the LLM is configured:
 
 1. "Which model for a short FAQ bot at 50k requests/day?" → the agent asks for the quality
    floor and the maximum wait; after the reply, it recommends a model with its savings.
@@ -97,7 +113,7 @@ To run once the real data files exist (`prepare.py`) and Ollama has the model:
 
 ## Tests
 
-`tests/test_agent.py` runs without Ollama: each data tool against the engine on the
+`tests/test_agent.py` runs without any LLM: each data tool against the engine on the
 synthetic dataset, `ask()` with a stub graph (clarification pause, then resume), and
 `POST /chat` with a fake agent (conversation, 422, 503 when the agent can't load or
-Ollama fails).
+the provider fails). `tests/test_security.py` covers the provider factory and the key safety.

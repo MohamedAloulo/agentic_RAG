@@ -1,5 +1,13 @@
 import os
 
+# Server secrets (GOOGLE_API_KEY, ...) live in greenspec/.env, which is gitignored and
+# excluded from Docker images. Real environment variables (Docker/K8s secrets, CI) win
+# over the file. Tests set GREENSPEC_LOAD_DOTENV=false so a developer's key is never used.
+if os.environ.get("GREENSPEC_LOAD_DOTENV", "true").lower() != "false":
+    from dotenv import load_dotenv
+
+    load_dotenv(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".env"), override=False)
+
 # --- Directory Configuration ---
 _BASE_DIR = os.path.dirname(os.path.dirname(__file__))
 
@@ -22,7 +30,13 @@ SPARSE_VECTOR_NAME = "sparse"
 # --- Model Configuration ---
 DENSE_MODEL = "Qwen/Qwen3-Embedding-0.6B"
 SPARSE_MODEL = "Qdrant/bm25"
-LLM_MODEL = os.environ.get("LLM_MODEL", "granite4.1:8b")
+# Chat model provider: "gemini" (default, needs GOOGLE_API_KEY in the server environment)
+# or "ollama" (local). The key itself is read only in rag_agent/llm.py, never stored here.
+LLM_PROVIDER = os.environ.get("LLM_PROVIDER", "gemini")
+GEMINI_MODEL = os.environ.get("GEMINI_MODEL", "gemini-3.5-flash-lite")
+LLM_TIMEOUT_S = float(os.environ.get("LLM_TIMEOUT_S", "60"))
+LLM_MAX_RETRIES = int(os.environ.get("LLM_MAX_RETRIES", "2"))
+LLM_MODEL = os.environ.get("LLM_MODEL", "granite4.1:8b")  # Ollama model
 OLLAMA_BASE_URL = os.environ.get("OLLAMA_BASE_URL", "http://localhost:11434")
 JUDGE_MODEL = "ministral-3:3b-instruct-2512-q8_0"
 LLM_TEMPERATURE = 0
