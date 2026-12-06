@@ -24,6 +24,12 @@ Write one spec per product, get the lowest-footprint model that still meets your
 ![Jenkins](https://img.shields.io/badge/Jenkins-CI%2FCD-D24939?logo=jenkins&logoColor=white)
 ![License](https://img.shields.io/badge/License-MIT-green)
 
+<br/><br/>
+
+<img src="assets/demo.gif" alt="GreenSpec demo: import a spec, evaluate it, compare against the GPT-5 baseline, download routing.yaml, then go over the carbon budget" width="900"/>
+
+<sub>Import a spec → evaluate → pick the lowest-energy model per use case → download <code>routing.yaml</code> → tighten the budget and fail it. <a href="assets/demo.mp4">MP4 version</a></sub>
+
 </div>
 
 ---
