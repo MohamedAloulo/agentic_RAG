@@ -34,6 +34,9 @@ SPARSE_MODEL = "Qdrant/bm25"
 # or "ollama" (local). The key itself is read only in rag_agent/llm.py, never stored here.
 LLM_PROVIDER = os.environ.get("LLM_PROVIDER", "gemini")
 GEMINI_MODEL = os.environ.get("GEMINI_MODEL", "gemini-3.5-flash-lite")
+# The Gemini key lives in a file, never in an environment variable that `docker inspect`
+# would show: greenspec/secrets/google_api_key locally, /run/secrets/google_api_key in Docker.
+GOOGLE_API_KEY_FILE = os.environ.get("GOOGLE_API_KEY_FILE", os.path.join(_APP_DIR, "secrets", "google_api_key"))
 LLM_TIMEOUT_S = float(os.environ.get("LLM_TIMEOUT_S", "60"))
 LLM_MAX_RETRIES = int(os.environ.get("LLM_MAX_RETRIES", "2"))
 # Gemini calls per minute this process may make (one chat turn makes several). 15 fits the

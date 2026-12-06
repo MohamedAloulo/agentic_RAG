@@ -2,6 +2,7 @@
 __pycache__/
 .vscode/
 .env
+greenspec/secrets/
 .venv/
 venv/
 

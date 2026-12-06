@@ -16,7 +16,8 @@ COPY knowledge/ knowledge/
 COPY master_environmental_dataset.csv ./
 RUN python greenspec/data/prepare.py \
     && useradd --create-home greenspec \
-    && chown greenspec:greenspec /app /app/knowledge
+    && chown greenspec:greenspec /app \
+    && chown -R greenspec:greenspec /app/knowledge
 
 USER greenspec
 EXPOSE 8000

@@ -14,6 +14,7 @@ import os
 os.environ.setdefault("GREENSPEC_AGENT_WARMUP", "false")
 # ... and never read greenspec/.env (the real Gemini key stays out of the tests).
 os.environ["GREENSPEC_LOAD_DOTENV"] = "false"
+os.environ["GOOGLE_API_KEY_FILE"] = os.path.join(os.path.dirname(__file__), "no-such-key-file")
 
 import pandas as pd
 import pytest

@@ -22,6 +22,12 @@ if [ -n "$previous_api" ]; then
     fi
 fi
 
+# The Gemini key is a Docker secret read from this file. If it is missing, Docker would
+# create a directory in its place: create an empty file instead (chat then reports the key
+# as not set; everything else works).
+mkdir -p greenspec/secrets
+[ -f greenspec/secrets/google_api_key ] || : > greenspec/secrets/google_api_key
+
 docker compose build api frontend
 docker compose run --rm --no-deps -T api python -m greenspec check examples/spec.yaml
 if docker compose up -d --no-build --wait --wait-timeout 90 && sh scripts/smoke-test.sh; then

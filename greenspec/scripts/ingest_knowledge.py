@@ -62,7 +62,8 @@ def copy_data_dictionary() -> Path | None:
         print(f"Data dictionary not found at {DATA_DICTIONARY} (run prepare.py); skipping it.")
         return None
     target = knowledge_dir() / DATA_DICTIONARY.name
-    shutil.copyfile(DATA_DICTIONARY, target)
+    if not target.exists() or target.read_bytes() != DATA_DICTIONARY.read_bytes():
+        shutil.copyfile(DATA_DICTIONARY, target)  # only when it changed (read-only installs)
     return target
 
 
