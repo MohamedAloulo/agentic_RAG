@@ -3,7 +3,8 @@
     uv run uvicorn api.main:app --app-dir greenspec --port 8000
 
 Everything here except /chat works without Ollama: numbers come from the
-decision engine (pandas), never from the LLM.
+decision engine (pandas), never from the LLM. The chat agent loads in the
+background (api/agent.py) and never blocks the other endpoints.
 """
 
 from __future__ import annotations
@@ -11,6 +12,7 @@ from __future__ import annotations
 import json
 import logging
 import os
+import uuid
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Literal
@@ -19,9 +21,11 @@ import yaml
 from fastapi import Body, FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from pydantic import BaseModel, Field
 from prometheus_client import Counter, Gauge
 from prometheus_fastapi_instrumentator import Instrumentator
 
+from api import agent
 from decision import engine
 from decision.evaluate import evaluate_spec
 from decision.spec import SpecError
@@ -52,6 +56,8 @@ async def lifespan(app: FastAPI):
         log.info("GreenSpec data loaded (snapshot %s) from %s", engine.snapshot_date(), engine.data_dir())
     else:
         log.warning("GreenSpec data not found in %s; run greenspec/data/prepare.py", engine.data_dir())
+    if agent.warmup_enabled():
+        agent.warm_up_in_background()
     yield
 
 
@@ -140,7 +146,54 @@ def evaluate(
     return report
 
 
-@app.post("/chat", tags=["agent"])
-def chat(payload: dict = Body(..., examples=[{"thread_id": "abc", "message": "Which model for a FAQ bot?"}])):
-    """Talk to the GreenSpec agent. Wired in the agent step (needs Ollama)."""
-    raise HTTPException(status_code=501, detail="The chat agent is not wired yet.")
+class ChatRequest(BaseModel):
+    thread_id: str | None = Field(None, description="Conversation id. Omit on the first message; reuse the returned one.")
+    message: str = Field(..., min_length=1, max_length=4000)
+
+
+class ChatResponse(BaseModel):
+    thread_id: str
+    answer: str
+    needs_clarification: bool
+    question: str | None = None
+
+
+@app.post("/chat", tags=["agent"], response_model=ChatResponse)
+def chat(req: ChatRequest):
+    """Talk to the GreenSpec agent (needs Ollama).
+
+    When a constraint is missing (for example the quality floor), the agent asks for it:
+    `needs_clarification` is true and `question` holds the question. Send the user's reply
+    with the same `thread_id` to continue.
+
+    - 503: the agent is still loading, or Ollama / the models are not reachable.
+    """
+    thread_id = req.thread_id or str(uuid.uuid4())
+    try:
+        chat_interface = agent.get_chat()
+    except agent.AgentUnavailable as e:
+        raise HTTPException(status_code=503, detail=f"The chat agent is not available: {e}") from None
+    try:
+        result = chat_interface.ask(thread_id, req.message)
+    except ValueError as e:
+        raise HTTPException(status_code=422, detail=str(e)) from None
+    except Exception as e:  # Ollama down, model not pulled, ...
+        log.exception("chat failed")
+        raise HTTPException(status_code=503, detail=f"The chat agent failed: {type(e).__name__}: {e}") from None
+    return ChatResponse(thread_id=thread_id, **result)
+
+
+@app.delete("/chat/{thread_id}", tags=["agent"])
+def reset_chat(thread_id: str):
+    """Forget a conversation."""
+    try:
+        agent.get_chat().rag_system.reset_thread(thread_id)
+    except agent.AgentUnavailable as e:
+        raise HTTPException(status_code=503, detail=f"The chat agent is not available: {e}") from None
+    return {"thread_id": thread_id, "reset": True}
+
+
+@app.get("/chat/status", tags=["agent"])
+def chat_status():
+    """Whether the agent is ready, loading, or failed (with the reason)."""
+    return agent.status()

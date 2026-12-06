@@ -109,7 +109,3 @@ def test_cors_for_vite_dev_server(client):
     r = client.options("/evaluate", headers={
         "Origin": "http://localhost:5173", "Access-Control-Request-Method": "POST"})
     assert r.headers.get("access-control-allow-origin") == "http://localhost:5173"
-
-
-def test_chat_not_wired_yet(client):
-    assert client.post("/chat", json={"thread_id": "t", "message": "hi"}).status_code == 501

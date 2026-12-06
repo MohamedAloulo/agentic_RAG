@@ -179,7 +179,10 @@ def orchestrator(state: AgentState, llm_with_tools):
     )
     if not state.get("messages"):
         human_msg = HumanMessage(content=state["question"], name="agent_question")
-        force_search = HumanMessage(content="YOU MUST CALL 'search_child_chunks' AS THE FIRST STEP TO ANSWER THIS QUESTION.")
+        force_search = HumanMessage(content=(
+            "YOU MUST CALL A TOOL AS THE FIRST STEP: a data tool (recommend_model, compare_models, "
+            "footprint_at_scale, eco_ranking) for any number or model choice, or 'search_child_chunks' "
+            "to explain the method."))
         response = llm_with_tools.invoke([sys_msg] + summary_injection + [human_msg, force_search])
         response = _name_internal_message(response, "agent_response")
         return {"messages": [human_msg, response], "tool_call_count": len(response.tool_calls or []), "iteration_count": 1}

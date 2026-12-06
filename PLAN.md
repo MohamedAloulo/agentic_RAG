@@ -328,6 +328,8 @@ Jenkins uses this as a quality gate.
    - `footprint_at_scale`
    - `eco_ranking`
 4. **Prompts.** Numbers only from data tools; state the length, the snapshot date and the ± range; use `search_child_chunks` only to explain the method (the paper); ask for missing constraints.
+**Decisions taken while building it:** the agent always asks for the quality floor and the maximum wait before recommending (never assumes them); the paper is downloaded from arXiv at ingestion, not committed (CC BY 4.0, credited in `knowledge/README.md`); `nodes.py` forces "call a tool first" instead of "call `search_child_chunks` first". Details: `greenspec/rag_agent/README.md`.
+
 5. **Done when** the agent answers these three questions correctly:
    - "Which model for a short FAQ bot at 50k requests/day?"
    - "How is the water number computed?"
@@ -344,7 +346,7 @@ Jenkins uses this as a quality gate.
 | `GET /models?task=&length=` | dropdowns and comparison table |
 | `GET /spec/example` | the demo spec as JSON, to prefill the form |
 | `POST /evaluate` | body = spec JSON → report (works without Ollama) |
-| `POST /chat` | `{thread_id, message}` → `{answer, needs_clarification, question}` |
+| `POST /chat` | `{thread_id, message}` → `{thread_id, answer, needs_clarification, question}`; plus `GET /chat/status`, `DELETE /chat/{thread_id}` |
 | `GET /metrics` | Prometheus metrics, plus `greenspec_specs_evaluated_total` and `greenspec_co2_saved_kg` |
 
 Allow CORS for `http://localhost:5173` (the Vite dev server).

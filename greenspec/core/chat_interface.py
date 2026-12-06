@@ -1,6 +1,6 @@
 import json
 import re
-from langchain_core.messages import HumanMessage, AIMessageChunk, ToolMessage
+from langchain_core.messages import AIMessage, HumanMessage, AIMessageChunk, ToolMessage
 from core.execution_logger import log_chat_end, log_chat_start, log_error
 
 SYSTEM_NODES = {"summarize_history", "rewrite_query"}
@@ -157,6 +157,43 @@ class ChatInterface:
         except Exception as e:
             log_error("chat", e)
             yield f"❌ Error: {str(e)}"
+
+    def ask(self, thread_id: str, message: str) -> dict:
+        """Blocking, API-friendly turn: one user message in, one answer out.
+
+        Returns {"answer", "needs_clarification", "question"}. When the agent needs a
+        missing constraint (for example the quality floor), the graph pauses before
+        request_clarification: needs_clarification is True, `question` holds what to
+        ask, and the user's next message on the same thread_id resumes the graph.
+        """
+        if not self.rag_system.agent_graph:
+            raise RuntimeError("The agent is not initialized.")
+        message = message.strip()
+        if not message:
+            raise ValueError("message is empty.")
+
+        graph = self.rag_system.agent_graph
+        config = self.rag_system.get_config(thread_id)
+        paused = bool(graph.get_state(config).next)
+        log_chat_start(message, thread_id, paused)
+
+        if paused:
+            # The previous turn asked a clarification: the reply goes into the same state.
+            graph.update_state(config, {"messages": [HumanMessage(content=message)]})
+            graph.invoke(None, config=config)
+        else:
+            graph.invoke({"messages": [HumanMessage(content=message)]}, config=config)
+
+        state = graph.get_state(config)
+        log_chat_end(getattr(state, "values", state))
+        messages = state.values.get("messages", [])
+        last_ai = next((m for m in reversed(messages) if isinstance(m, AIMessage) and m.content), None)
+        text = str(last_ai.content).strip() if last_ai else ""
+
+        if state.next:  # paused before request_clarification
+            question = text or "Could you give more details?"
+            return {"answer": question, "needs_clarification": True, "question": question}
+        return {"answer": text or "No answer was generated.", "needs_clarification": False, "question": None}
 
     def clear_session(self):
         self.rag_system.reset_thread()

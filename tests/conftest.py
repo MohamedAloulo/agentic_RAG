@@ -8,6 +8,10 @@ files are missing.
 
 import json
 import math
+import os
+
+# Tests never load the real chat agent (embedding model, Qdrant, Ollama).
+os.environ.setdefault("GREENSPEC_AGENT_WARMUP", "false")
 
 import pandas as pd
 import pytest

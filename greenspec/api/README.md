@@ -17,6 +17,9 @@ Interactive docs: http://localhost:8000/docs (Swagger) and http://localhost:8000
 |---|---|---|
 | `GREENSPEC_CLEAN_DIR` | `greenspec/data/clean` | folder with the cleaned Parquet files from `prepare.py` |
 | `GREENSPEC_CORS_ORIGINS` | `http://localhost:5173,http://127.0.0.1:5173` | comma-separated origins allowed to call the API (the Vite dev server) |
+| `GREENSPEC_AGENT_WARMUP` | `true` | load the chat agent in a background thread at startup (`false`: load on the first `/chat`) |
+| `GREENSPEC_DOWNLOAD_PAPER` | `true` | let the agent download the paper from arXiv when it is missing from `knowledge/` |
+| `LLM_MODEL`, `OLLAMA_BASE_URL` | `granite4.1:8b`, `http://localhost:11434` | the chat model and where Ollama runs (in Docker: `http://ollama:11434`) |
 
 The app starts even when the data files are missing: `/health` stays 200, `/ready` returns
 503, and data endpoints return 503 with the command to run.
@@ -30,7 +33,9 @@ The app starts even when the data files are missing: `/health` stays 200, `/read
 | `GET /models?task=&length=` | dropdowns and comparison table | `200`, `422` for an unknown task or length, `503` |
 | `GET /spec/example` | the demo spec (`examples/spec.yaml`) as JSON, to prefill the form | `200` |
 | `POST /evaluate?days=365` | spec JSON → report | `200`, `422` invalid spec, `503` |
-| `POST /chat` | the agent | `501` until the agent step is done |
+| `POST /chat` | talk to the agent | `200`, `422` empty message, `503` agent loading / Ollama unreachable |
+| `GET /chat/status` | `ready`, `loading`, `not loaded` or `error` (with the reason) | `200` |
+| `DELETE /chat/{thread_id}` | forget a conversation | `200`, `503` |
 | `GET /metrics` | Prometheus metrics | `200` text |
 
 ### `GET /models`
@@ -89,6 +94,29 @@ FastAPI's own 422 (for example a body that is not JSON) has the usual
 `detail: [{loc, msg, type}]` list instead.
 
 **503**: the data files are missing.
+
+### `POST /chat`
+
+```json
+// request: omit thread_id on the first message, then reuse the one returned
+{"thread_id": null, "message": "Which model for a short FAQ bot at 50k requests/day?"}
+
+// response: the agent needs a constraint
+{"thread_id": "8c1e…", "answer": "What quality floor do you need …?", "needs_clarification": true,
+ "question": "What quality floor do you need …?"}
+
+// next request on the same thread
+{"thread_id": "8c1e…", "message": "85%, at most 15 seconds"}
+
+// response: the answer
+{"thread_id": "8c1e…", "answer": "Use …", "needs_clarification": false, "question": null}
+```
+
+The agent loads in a background thread at startup (embedding model, Qdrant, knowledge
+ingestion). Until it is ready, `/chat` waits for it on the first call. If loading fails or
+Ollama is not reachable, `/chat` returns `503` with the reason and the rest of the API keeps
+working. Conversations live in memory and are lost on restart. Details:
+[`../rag_agent/README.md`](../rag_agent/README.md).
 
 ### `GET /metrics`
 

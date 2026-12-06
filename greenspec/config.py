@@ -12,6 +12,7 @@ _APP_DIR = os.path.dirname(os.path.abspath(__file__))
 DATA_DIR = os.environ.get("GREENSPEC_DATA_DIR", os.path.join(_APP_DIR, "data"))
 CLEAN_DIR = os.environ.get("GREENSPEC_CLEAN_DIR", os.path.join(DATA_DIR, "clean"))
 RAW_DATASET_PATH = os.path.join(_BASE_DIR, "master_environmental_dataset.csv")
+KNOWLEDGE_DIR = os.environ.get("GREENSPEC_KNOWLEDGE_DIR", os.path.join(_BASE_DIR, "knowledge"))
 BASELINE_MODEL = "GPT-5 (high)"
 
 # --- Qdrant Configuration ---
