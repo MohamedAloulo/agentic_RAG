@@ -20,4 +20,6 @@ RUN python greenspec/data/prepare.py \
 
 USER greenspec
 EXPOSE 8000
-CMD ["uvicorn", "api.main:app", "--app-dir", "greenspec", "--host", "0.0.0.0", "--port", "8000"]
+# Trust X-Forwarded-For so /chat's per-client limit sees the real user, not the nginx container.
+# Safe here: the API port is published on 127.0.0.1 only and nginx overwrites the header.
+CMD ["uvicorn", "api.main:app", "--app-dir", "greenspec", "--host", "0.0.0.0", "--port", "8000", "--proxy-headers", "--forwarded-allow-ips", "*"]

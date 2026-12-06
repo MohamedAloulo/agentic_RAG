@@ -1,8 +1,10 @@
 name: greenspec
 
 services:
+  # Optional local model, only with LLM_PROVIDER=ollama: docker compose --profile ollama up
   ollama:
     image: ollama/ollama:latest
+    profiles: [ollama]
     volumes:
       - ollama_models:/root/.ollama
 
@@ -11,12 +13,19 @@ services:
     build:
       context: .
       dockerfile: greenspec/Dockerfile
+    # Chat settings and the Gemini key (LLM_PROVIDER, GEMINI_MODEL, GOOGLE_API_KEY, ...) come
+    # from greenspec/.env on the host, read at run time. The key is never in the image
+    # (.dockerignore excludes .env). Without the file, everything but /chat still works.
+    env_file:
+      - path: greenspec/.env
+        required: false
     environment:
       OLLAMA_BASE_URL: http://ollama:11434
-      LLM_MODEL: ${LLM_MODEL:-granite4.1:8b}
       GREENSPEC_AGENT_WARMUP: ${GREENSPEC_AGENT_WARMUP:-false}
     depends_on:
-      - ollama
+      ollama:
+        condition: service_started
+        required: false
     ports:
       - "127.0.0.1:${GREENSPEC_API_PORT:-8000}:8000"
     healthcheck:
