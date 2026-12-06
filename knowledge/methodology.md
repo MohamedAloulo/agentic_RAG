@@ -64,6 +64,21 @@ Dataset columns: `carbon_g` and `carbon_g_std`.
 PUE, WUE_site, WUE_source and CIF depend on the data centre and the region where the
 provider runs the model (columns `pue`, `wue_site`, `wue_source`, `cif`).
 
+## What is counted (scope)
+
+The figures cover the inference phase only: running the query.
+
+- Water is water **consumption** (water permanently removed from the source, mostly by
+  evaporation), not withdrawal. It counts on-site cooling (Scope 1, WUE_site) and the
+  water used to generate the electricity (Scope 2, WUE_source).
+- Carbon counts the emissions of the electricity used (Scope 2). On-site combustion
+  (Scope 1) is left out as negligible.
+- Embodied water and carbon from manufacturing, transporting and retiring the hardware
+  (Scope 3) are **not included**. The paper explains why in its Appendix B: they vary a
+  lot between vendors and cannot be fairly assigned to a single query. The general
+  definition of WUE in the paper mentions Scope 3, but the study's numbers do not
+  include it.
+
 ## From one query to a deployment (GreenSpec)
 
 GreenSpec multiplies the per-query values by the number of requests:

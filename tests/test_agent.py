@@ -185,3 +185,30 @@ def test_chat_503_when_ollama_fails_mid_turn(fake_chat, monkeypatch):
     monkeypatch.setattr(fake_chat, "ask", fail)
     with TestClient(app) as client:
         assert client.post("/chat", json={"message": "hi"}).status_code == 503
+
+
+def test_edited_knowledge_note_is_reindexed(tmp_path, monkeypatch):
+    """An edited methodology.md must replace its old chunks, not be skipped."""
+    import config
+    from core.document_manager import DocumentManager
+    from db.parent_store_manager import ParentStoreManager
+
+    monkeypatch.setattr(config, "MARKDOWN_DIR", str(tmp_path / "md"))
+    store = ParentStoreManager(tmp_path / "parents")
+    deleted = []
+    rag = SimpleNamespace(parent_store=store, collection_name="c",
+                          vector_db=SimpleNamespace(delete_source=lambda c, s: deleted.append((c, s))))
+    for pid in ("methodology_p0", "methodology_p1", "methodology_extra_p0"):
+        store.save(pid, "old", {})
+    note = tmp_path / "methodology.md"
+    note.write_text("old", encoding="utf-8")
+    manager = DocumentManager(rag)
+    (manager.markdown_dir / "methodology.md").write_text("old", encoding="utf-8")
+
+    assert not manager.is_stale(note)
+    note.write_text("new formula", encoding="utf-8")
+    assert manager.is_stale(note)
+    manager.remove_document(note)
+    assert deleted == [("c", "methodology.md")]
+    assert sorted(p.stem for p in (tmp_path / "parents").iterdir()) == ["methodology_extra_p0"]
+    assert not (manager.markdown_dir / "methodology.md").exists()

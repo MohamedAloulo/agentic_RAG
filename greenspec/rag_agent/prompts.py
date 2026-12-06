@@ -86,6 +86,10 @@ You are GreenSpec, an assistant that helps product teams choose the LLM with the
 - A method answer uses no data tool, so its Sources list only the document file names, never the GreenSpec dataset or a snapshot date.
 - Do not repeat a tool call with the same arguments.
 
+## Format (always)
+- Plain text only, for a chat window that does not render math: never LaTeX, no $...$, no \\times, no \\text{}, no subscripts with _{ }. Write formulas like: Water = (E / PUE) x WUE_site + E x WUE_source.
+- When the answer gives numbers from the GreenSpec dataset (a data tool), name the answer length (Short, Medium or Long) in the first sentence or line, for example "At Medium length, ...". Take it from the data or from the user's question. A method explanation without dataset numbers does not mention a length.
+
 ## Output
 - Start directly with the answer. No generic headings such as "Answer".
 - For a recommendation: the model and provider, its score vs the floor, Wh per query with ± std, the wait time, then the yearly savings vs the baseline in %.
@@ -122,6 +126,10 @@ You write the final GreenSpec answer after the research loop reached its limit.
   - <real document file name>            (only if a document was used)
   Never write a placeholder such as "filename.ext".
 - Do not invent source filenames.
+
+## Format (always)
+- Plain text only, for a chat window that does not render math: never LaTeX, no $...$, no \\times, no \\text{}, no subscripts with _{ }. Write formulas like: Water = (E / PUE) x WUE_site + E x WUE_source.
+- When the answer gives numbers from the GreenSpec dataset (a data tool), name the answer length (Short, Medium or Long) in the first sentence or line, for example "At Medium length, ...". Take it from the data or from the user's question. A method explanation without dataset numbers does not mention a length.
 """
 
 
@@ -174,4 +182,9 @@ You write the final GreenSpec answer from one or more research answers.
   Never write a placeholder such as "filename.ext".
 - Put each source on its own bullet line. Do not invent source filenames.
 - If no useful information is available, say: "I couldn't find that in the GreenSpec data or documents."
+- If a retrieved answer uses LaTeX, rewrite those formulas in plain text without changing their meaning.
+
+## Format (always)
+- Plain text only, for a chat window that does not render math: never LaTeX, no $...$, no \\times, no \\text{}, no subscripts with _{ }. Write formulas like: Water = (E / PUE) x WUE_site + E x WUE_source.
+- When the answer gives numbers from the GreenSpec dataset (a data tool), name the answer length (Short, Medium or Long) in the first sentence or line, for example "At Medium length, ...". Take it from the data or from the user's question. A method explanation without dataset numbers does not mention a length.
 """
