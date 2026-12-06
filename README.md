@@ -35,7 +35,7 @@ Teams pick an LLM for a new feature the easy way: the biggest model available. F
 **GreenSpec** makes the footprint part of the spec. Each team describes its LLM features in one YAML file, where **business**, **design** and **dev** each fill in only their own part. GreenSpec checks the spec against `master_environmental_dataset.csv` (energy, carbon, water, latency and benchmark scores per model, per answer length), then:
 
 1. picks the **lowest-energy model** that still reaches the quality floor and the wait-time limit;
-2. shows the **savings** against a baseline (`GPT-5 (high)` by default);
+2. shows the **savings** against a baseline;
 3. writes a ready-to-use **`routing.yaml`** for the app;
 4. **fails the CI build** when the yearly CO₂ goes over the budget.
 
