@@ -9,10 +9,10 @@ echo   Starting Agentic RAG System
 echo ==========================================
 
 :: 1. Check/Prepare environment file
-if not exist "project\.env" (
-    if exist "project\.env.example" (
-        echo Creating project\.env from project\.env.example...
-        copy "project\.env.example" "project\.env" >nul
+if not exist "greenspec\.env" (
+    if exist "greenspec\.env.example" (
+        echo Creating greenspec\.env from greenspec\.env.example...
+        copy "greenspec\.env.example" "greenspec\.env" >nul
     )
 )
 
@@ -27,7 +27,7 @@ if %errorlevel% neq 0 (
 where uv >nul 2>&1
 if %errorlevel% equ 0 (
     echo Using uv for fast environment management...
-    uv run project\app.py
+    uv run greenspec\app.py
     goto :end
 )
 
@@ -66,7 +66,7 @@ echo Checking and installing dependencies...
 pip install -q -r requirements.txt
 
 echo Starting app...
-python project\app.py
+python greenspec\app.py
 
 :end
 endlocal

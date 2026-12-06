@@ -7,6 +7,13 @@ MARKDOWN_DIR = os.path.join(_BASE_DIR, "markdown_docs")
 PARENT_STORE_PATH = os.path.join(_BASE_DIR, "parent_store")
 QDRANT_DB_PATH = os.path.join(_BASE_DIR, "qdrant_db")
 
+# --- GreenSpec Data ---
+_APP_DIR = os.path.dirname(os.path.abspath(__file__))
+DATA_DIR = os.environ.get("GREENSPEC_DATA_DIR", os.path.join(_APP_DIR, "data"))
+CLEAN_DIR = os.environ.get("GREENSPEC_CLEAN_DIR", os.path.join(DATA_DIR, "clean"))
+RAW_DATASET_PATH = os.path.join(_BASE_DIR, "master_environmental_dataset.csv")
+BASELINE_MODEL = "GPT-5 (high)"
+
 # --- Qdrant Configuration ---
 CHILD_COLLECTION = "document_child_chunks"
 SPARSE_VECTOR_NAME = "sparse"
@@ -14,7 +21,8 @@ SPARSE_VECTOR_NAME = "sparse"
 # --- Model Configuration ---
 DENSE_MODEL = "Qwen/Qwen3-Embedding-0.6B"
 SPARSE_MODEL = "Qdrant/bm25"
-LLM_MODEL = "granite4.1:8b"
+LLM_MODEL = os.environ.get("LLM_MODEL", "granite4.1:8b")
+OLLAMA_BASE_URL = os.environ.get("OLLAMA_BASE_URL", "http://localhost:11434")
 JUDGE_MODEL = "ministral-3:3b-instruct-2512-q8_0"
 LLM_TEMPERATURE = 0
 LLM_SEED = 42
