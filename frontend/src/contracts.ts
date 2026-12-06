@@ -5,8 +5,9 @@ export const providers = ['OpenAI', 'Google', 'Anthropic', 'Meta', 'DeepSeek', '
 
 export type UseCase = {
   id: string
+  description?: string
   business: { requests_per_day: number; min_quality: number }
-  design: { answer_length: typeof lengths[number]; max_response_s: number }
+  design: { answer_length: typeof lengths[number]; max_response_s?: number }
   dev: {
     task: typeof tasks[number]
     allowed_providers: string[]
@@ -17,7 +18,7 @@ export type UseCase = {
 export type Spec = {
   project: string
   baseline_model: string
-  budget: { max_co2_kg_per_year: number }
+  budget?: { max_co2_kg_per_year: number }
   use_cases: UseCase[]
 }
 
@@ -44,12 +45,16 @@ export type Footprint = {
 }
 export type Savings = { energy: number; carbon: number; water: number }
 export type Impact = { footprint_year: Footprint; baseline_year: Footprint; savings_pct: Savings }
+type CaseDecision = Impact & { id: string; decision: Decision; alternatives: Decision[] }
+type CaseError = { id: string; error: { constraint: string; message: string } }
+
 export type Report = {
+  status: 'ok' | 'over_budget' | 'infeasible'
   snapshot_date: string
   baseline_model: string
-  use_cases: (Impact & { id: string; decision: Decision; alternatives: Decision[] })[]
+  use_cases: (CaseDecision | CaseError)[]
   totals: Impact & { equivalents?: Record<string, number> }
-  budget: { max_co2_kg_per_year: number; actual_co2_kg_per_year: number; passed: boolean }
+  budget: { max_co2_kg_per_year: number | null; actual_co2_kg_per_year: number; passed: boolean }
   routing_yaml: string
 }
 
@@ -65,6 +70,5 @@ export function newUseCase(): UseCase {
 export const initialSpec: Spec = {
   project: '',
   baseline_model: 'GPT-5 (high)',
-  budget: { max_co2_kg_per_year: 0 },
   use_cases: [newUseCase()],
 }

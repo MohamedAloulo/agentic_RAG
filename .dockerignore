@@ -1,0 +1,16 @@
+.git
+.venv
+.pytest_cache
+**/__pycache__
+**/.env
+**/.env.local
+frontend/node_modules
+frontend/dist
+greenspec/data/clean
+knowledge/*.pdf
+knowledge/*.part
+markdown_docs
+parent_store
+qdrant_db
+notebooks
+reports

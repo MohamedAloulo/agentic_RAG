@@ -69,7 +69,7 @@ function UseCaseForm({ value, index, onChange, onRemove }: {
           </label>
           <label>Maximum response time
             <div className="with-unit">
-              <input type="number" min="0" step="any" value={Number.isFinite(value.design.max_response_s) ? value.design.max_response_s : ''} onChange={event => updateDesign({ max_response_s: inputNumber(event) })} />
+              <input type="number" min="0" step="any" value={Number.isFinite(value.design.max_response_s) ? value.design.max_response_s : ''} placeholder="Optional" onChange={event => updateDesign({ max_response_s: event.target.value === '' ? undefined : inputNumber(event) })} />
               <span aria-hidden="true">s</span>
             </div>
           </label>
@@ -123,15 +123,20 @@ const equivalentNames: Record<string, string> = {
 }
 
 function ReportView({ report }: { report: Report }) {
+  const incomplete = report.status === 'infeasible'
+  const limit = report.budget.max_co2_kg_per_year
+  const verdict = incomplete ? 'Some use cases have no model' :
+    limit === null ? 'No carbon budget set' :
+      report.budget.passed ? 'Within carbon budget' : 'Over carbon budget'
   return (
     <div className="report-content">
       <div className={'budget-result ' + (report.budget.passed ? 'pass' : 'fail')}>
         {report.budget.passed ? <CheckCircle2 size={20} aria-hidden="true" /> : <AlertCircle size={20} aria-hidden="true" />}
-        <div><strong>{report.budget.passed ? 'Within carbon budget' : 'Over carbon budget'}</strong>
-          <span>{formatNumber(report.budget.actual_co2_kg_per_year)} of {formatNumber(report.budget.max_co2_kg_per_year)} kg CO₂e / year</span></div>
+        <div><strong>{verdict}</strong>
+          <span>{formatNumber(report.budget.actual_co2_kg_per_year)}{limit === null ? '' : ' of ' + formatNumber(limit)} kg CO₂e / year</span></div>
       </div>
       <section className="report-block" aria-labelledby="impact-heading">
-        <h3 id="impact-heading">Estimated annual footprint</h3>
+        <h3 id="impact-heading">{incomplete ? 'Partial annual footprint' : 'Estimated annual footprint'}</h3>
         <p className="hint">Compared with {report.baseline_model} · snapshot {report.snapshot_date}</p>
         <dl className="impact-list">
           {metrics.map(({ name, field, savings, unit, icon: Icon }) => {
@@ -159,7 +164,9 @@ function ReportView({ report }: { report: Report }) {
 
       <section className="report-block" aria-labelledby="decisions-heading">
         <h3 id="decisions-heading">Model decisions</h3>
-        {report.use_cases.map(entry => <article className="decision" key={entry.id}>
+        {report.use_cases.map(entry => 'error' in entry ? <article className="decision" key={entry.id}>
+          <div className="decision-heading"><span>{entry.id}</span><strong>No eligible model</strong><small>{entry.error.message}</small></div>
+        </article> : <article className="decision" key={entry.id}>
           <div className="decision-heading"><span>{entry.id}</span><strong>{entry.decision.model}</strong><small>{entry.decision.provider}{entry.decision.host ? ' · ' + entry.decision.host : ''}</small></div>
           <DecisionDetails decision={entry.decision} />
           {entry.alternatives.length > 0 && <details className="alternatives"><summary>{entry.alternatives.length} alternatives</summary>
@@ -282,7 +289,7 @@ function App() {
                   </label>
                   <label>Annual carbon budget
                     <div className="with-unit">
-                      <input type="number" min="0" step="any" value={Number.isFinite(spec.budget.max_co2_kg_per_year) ? spec.budget.max_co2_kg_per_year : ''} onChange={event => updateSpec({ ...spec, budget: { max_co2_kg_per_year: inputNumber(event) } })} />
+                      <input type="number" min="0" step="any" value={spec.budget?.max_co2_kg_per_year ?? ''} placeholder="Optional" onChange={event => updateSpec({ ...spec, budget: event.target.value === '' ? undefined : { max_co2_kg_per_year: inputNumber(event) } })} />
                       <span aria-hidden="true">kg CO₂e</span>
                     </div>
                   </label>
@@ -311,7 +318,7 @@ function App() {
           <section className="panel report-panel" aria-labelledby="report-heading" aria-busy={running}>
             <div className="panel-heading report-heading">
               <span className="heading-icon"><BarChart3 size={19} aria-hidden="true" /></span><h2 id="report-heading">Evaluation report</h2>
-              {report && <button type="button" className="button secondary routing-button" disabled={running || stale || !report.value.routing_yaml.trim()}
+              {report && <button type="button" className="button secondary routing-button" disabled={running || stale || report.value.status === 'infeasible' || !report.value.routing_yaml.trim()}
                 onClick={() => downloadYaml('routing.yaml', report.value.routing_yaml)}><Download size={15} aria-hidden="true" />Routing YAML</button>}
             </div>
             {stale && <p className="stale" role="status"><AlertCircle size={17} aria-hidden="true" />The spec has changed. Evaluate it again to refresh this report.</p>}

@@ -1,49 +1,23 @@
-FROM python:3.13
+FROM ghcr.io/astral-sh/uv:0.11.3 AS uv
+FROM python:3.13-slim
 
-ENV PYTHONUNBUFFERED=1
-ENV OLLAMA_HOST=0.0.0.0:11434
-ENV GRADIO_SERVER_NAME=0.0.0.0
-ENV GRADIO_SERVER_PORT=7860
-ENV OLLAMA_HOME=/home/user/.ollama
-
-RUN apt-get update && apt-get install -y \
-    curl \
-    ca-certificates \
-    zstd \
-    && rm -rf /var/lib/apt/lists/*
-
-RUN curl -fsSL https://ollama.com/install.sh | sh
-
-RUN useradd -m -u 1000 user
-USER user
-
-ENV PATH="/home/user/.local/bin:$PATH"
+ENV PYTHONUNBUFFERED=1 \
+    UV_PYTHON_DOWNLOADS=never \
+    PATH="/app/.venv/bin:$PATH"
 WORKDIR /app
+COPY --from=uv /uv /usr/local/bin/uv
 
-COPY --chown=user requirements.txt .
-RUN pip install --no-cache-dir --upgrade -r requirements.txt
+COPY pyproject.toml uv.lock ./
+RUN uv sync --frozen --no-dev
 
-COPY --chown=user . .
+COPY greenspec/ greenspec/
+COPY examples/ examples/
+COPY knowledge/ knowledge/
+COPY master_environmental_dataset.csv ./
+RUN python greenspec/data/prepare.py \
+    && useradd --create-home greenspec \
+    && chown greenspec:greenspec /app /app/knowledge
 
-USER root
-COPY <<EOF /app/start.sh
-#!/bin/bash
-set -e
-
-ollama serve &
-echo "Waiting for Ollama..."
-until curl -s http://localhost:11434 >/dev/null; do
-  sleep 1
-done
-
-ollama pull granite4.1:8b || true
-
-cd greenspec
-python app.py
-EOF
-
-RUN chmod +x /app/start.sh && chown user:user /app/start.sh
-
-USER user
-EXPOSE 7860
-CMD ["/app/start.sh"]
+USER greenspec
+EXPOSE 8000
+CMD ["uvicorn", "api.main:app", "--app-dir", "greenspec", "--host", "0.0.0.0", "--port", "8000"]

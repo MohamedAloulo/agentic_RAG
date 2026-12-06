@@ -1,0 +1,52 @@
+name: greenspec
+
+services:
+  ollama:
+    image: ollama/ollama:latest
+    volumes:
+      - ollama_models:/root/.ollama
+
+  api:
+    image: ${GREENSPEC_API_IMAGE:-greenspec-api:${GREENSPEC_IMAGE_TAG:-local}}
+    build:
+      context: .
+      dockerfile: greenspec/Dockerfile
+    environment:
+      OLLAMA_BASE_URL: http://ollama:11434
+      LLM_MODEL: ${LLM_MODEL:-granite4.1:8b}
+      GREENSPEC_AGENT_WARMUP: ${GREENSPEC_AGENT_WARMUP:-false}
+    depends_on:
+      - ollama
+    ports:
+      - "127.0.0.1:${GREENSPEC_API_PORT:-8000}:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/health', timeout=3).close()"]
+      interval: 5s
+      timeout: 4s
+      retries: 15
+
+  frontend:
+    image: ${GREENSPEC_FRONTEND_IMAGE:-greenspec-frontend:${GREENSPEC_IMAGE_TAG:-local}}
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - "${GREENSPEC_FRONTEND_BIND:-127.0.0.1}:${GREENSPEC_FRONTEND_PORT:-8080}:80"
+
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/api/health"]
+      interval: 5s
+      timeout: 4s
+      retries: 12
+
+volumes:
+  ollama_models:
+
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: ${GREENSPEC_NETWORK_SUBNET:-}

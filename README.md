@@ -40,3 +40,29 @@ Prerequisites: Python 3.11+, [uv](https://docs.astral.sh/uv/), and [Ollama](http
 ## License
 
 MIT. See [LICENSE](LICENSE). Based on the open-source *agentic-rag-for-dummies* project; keep the original copyright notice.
+
+## Docker and Jenkins
+
+Run the frontend, API, and Ollama together with
+`docker compose up --build --wait`. Open http://127.0.0.1:8080 for
+the frontend or http://127.0.0.1:8000/docs for the API. The API image
+prepares the checked-in CSV during the build. To verify the deployment,
+run `sh scripts/smoke-test.sh`. It checks liveness, data readiness, the
+example spec, and Prometheus metrics through the frontend proxy.
+
+For optional chat, pull the configured model with
+`docker compose exec ollama ollama pull granite4.1:8b`. Evaluation and
+metrics are available before the model is pulled.
+
+Create two Jenkins Multibranch Pipeline jobs with script paths
+`Jenkinsfile` and `Jenkinsfile.deploy`. CI agents need Python 3.13
+available to uv, Node, npm, and Docker Compose. The deployment job
+runs on the agent labeled `greenspec-deploy` and only deploys `main`.
+Use a persistent Docker host for this agent so the previous release's
+images are available for rollback. Configure the main CI job to run
+before deployment. Prometheus metrics are served at `/metrics` on the
+API.
+
+If Docker has exhausted its automatic address pools, set
+`GREENSPEC_NETWORK_SUBNET` to a subnet that does not overlap any existing
+network before running Compose.
