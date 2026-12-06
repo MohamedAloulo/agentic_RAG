@@ -18,3 +18,12 @@ rag_evaluation_*.png
 notebooks/ragas_*.csv
 notebooks/rag_evaluation_*.csv
 notebooks/rag_evaluation_*.png
+
+# GreenSpec
+greenspec/data/clean/
+frontend/node_modules/
+frontend/dist/
+reports/
+.pytest_cache/
+knowledge/*.pdf
+knowledge/*.part

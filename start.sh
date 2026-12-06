@@ -10,9 +10,9 @@ echo "  🚀 Starting Agentic RAG System"
 echo "=========================================="
 
 # 1. Check/Prepare environment file
-if [ ! -f "project/.env" ] && [ -f "project/.env.example" ]; then
-    echo "📄 Creating project/.env from project/.env.example..."
-    cp project/.env.example project/.env
+if [ ! -f "greenspec/.env" ] && [ -f "greenspec/.env.example" ]; then
+    echo "📄 Creating greenspec/.env from greenspec/.env.example..."
+    cp greenspec/.env.example greenspec/.env
 fi
 
 # 2. Informative check for Ollama
@@ -26,7 +26,7 @@ fi
 # 3. Launch application (prefer uv if available)
 if command -v uv >/dev/null 2>&1; then
     echo "⚡ Using uv for fast environment management..."
-    uv run project/app.py
+    uv run greenspec/app.py
 else
     echo "🐍 uv not detected, falling back to standard Python venv..."
     PYTHON_CMD=""
@@ -55,5 +55,5 @@ else
     pip install -q -r requirements.txt
 
     echo "🚀 Starting app..."
-    python project/app.py
+    python greenspec/app.py
 fi

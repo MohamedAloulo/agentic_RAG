@@ -25,7 +25,7 @@ start.bat         # Windows (or double-click start.bat)
 Using `uv` (recommended):
 
 ```bash
-uv run project/app.py
+uv run greenspec/app.py
 ```
 
 Using standard `pip`:
@@ -34,7 +34,7 @@ Using standard `pip`:
 python -m venv .venv
 source .venv/bin/activate  # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
-python project/app.py
+python greenspec/app.py
 ```
 
 The application will be available at `http://localhost:7860` (default Gradio port).
@@ -74,52 +74,52 @@ PDF → Markdown Conversion → Parent/Child Chunking → Vector Indexing → Ag
 
 | File | Purpose |
 |------|---------|
-| `project/app.py` | Application entry point, launches Gradio UI |
-| `project/config.py` | **Central configuration hub** - edit this for provider/model/chunking changes |
-| `project/utils.py` | PDF conversion and cached context-token estimation with an offline-safe fallback |
-| `project/document_chunker.py` | Parent/child splitting logic with cleaning and merging rules |
-| `project/Dockerfile` | Dockerfile with Ollama for local deployment |
+| `greenspec/app.py` | Application entry point, launches Gradio UI |
+| `greenspec/config.py` | **Central configuration hub** - edit this for provider/model/chunking changes |
+| `greenspec/utils.py` | PDF conversion and cached context-token estimation with an offline-safe fallback |
+| `greenspec/document_chunker.py` | Parent/child splitting logic with cleaning and merging rules |
+| `greenspec/Dockerfile` | Dockerfile with Ollama for local deployment |
 
 ### Core System
 
 | File | Purpose |
 |------|---------|
-| `project/core/rag_system.py` | System bootstrap - creates managers and compiles LangGraph agent |
-| `project/core/document_manager.py` | Document ingestion pipeline (convert, chunk, index) |
-| `project/core/chat_interface.py` | Streams the aggregated answer while separating query analysis and tool activity from internal node output |
-| `project/core/observability.py` | Optional Langfuse tracing — callback handler lifecycle |
+| `greenspec/core/rag_system.py` | System bootstrap - creates managers and compiles LangGraph agent |
+| `greenspec/core/document_manager.py` | Document ingestion pipeline (convert, chunk, index) |
+| `greenspec/core/chat_interface.py` | Streams the aggregated answer while separating query analysis and tool activity from internal node output |
+| `greenspec/core/observability.py` | Optional Langfuse tracing — callback handler lifecycle |
 
 ### Database Layer
 
 | File | Purpose |
 |------|---------|
-| `project/db/vector_db_manager.py` | Qdrant client wrapper with embedding initialization |
-| `project/db/parent_store_manager.py` | File-backed storage for parent chunks |
+| `greenspec/db/vector_db_manager.py` | Qdrant client wrapper with embedding initialization |
+| `greenspec/db/parent_store_manager.py` | File-backed storage for parent chunks |
 
 ### RAG Agent (LangGraph)
 
 | File | Purpose |
 |------|---------|
-| `project/rag_agent/graph.py` | Graph builder and compilation logic |
-| `project/rag_agent/graph_state.py` | Shared and per-agent state, including rolling memory, pending clarification, and answer accumulation/reset logic |
-| `project/rag_agent/nodes.py` | Node implementations (summarize, rewrite, agent execution, aggregate) |
-| `project/rag_agent/edges.py` | Conditional edge routing logic (e.g., routing based on query clarity) |
-| `project/rag_agent/tools.py` | Retrieval tools (`search_child_chunks`, `retrieve_parent_chunks`) |
-| `project/rag_agent/prompts.py` | System prompts for agent behavior |
-| `project/rag_agent/schemas.py` | Structured output schemas (Pydantic models) |
+| `greenspec/rag_agent/graph.py` | Graph builder and compilation logic |
+| `greenspec/rag_agent/graph_state.py` | Shared and per-agent state, including rolling memory, pending clarification, and answer accumulation/reset logic |
+| `greenspec/rag_agent/nodes.py` | Node implementations (summarize, rewrite, agent execution, aggregate) |
+| `greenspec/rag_agent/edges.py` | Conditional edge routing logic (e.g., routing based on query clarity) |
+| `greenspec/rag_agent/tools.py` | Retrieval tools (`search_child_chunks`, `retrieve_parent_chunks`) |
+| `greenspec/rag_agent/prompts.py` | System prompts for agent behavior |
+| `greenspec/rag_agent/schemas.py` | Structured output schemas (Pydantic models) |
 
 ### User Interface
 
 | File | Purpose |
 |------|---------|
-| `project/ui/css.py` | Custom CSS styling for the Gradio interface |
-| `project/ui/gradio_app.py` | Gradio UI implementation with document upload and chat |
+| `greenspec/ui/css.py` | Custom CSS styling for the Gradio interface |
+| `greenspec/ui/gradio_app.py` | Gradio UI implementation with document upload and chat |
 
 ---
 
 ## Configuration Guide
 
-All primary settings are in `project/config.py`. Key parameters:
+All primary settings are in `greenspec/config.py`. Key parameters:
 
 ### Directory Configuration
 
@@ -226,7 +226,7 @@ pip install langchain-google-genai
 export GOOGLE_API_KEY="your-google-key"
 ```
 
-**Step 3:** Update `project/config.py`
+**Step 3:** Update `greenspec/config.py`
 
 ```python
 LLM_MODEL = "gemini-2.5-pro"
@@ -234,7 +234,7 @@ LLM_TEMPERATURE = 0
 LLM_SEED = 42
 ```
 
-**Step 4:** Modify `project/core/rag_system.py`
+**Step 4:** Modify `greenspec/core/rag_system.py`
 
 Replace:
 
@@ -252,7 +252,7 @@ llm = ChatGoogleGenerativeAI(model=config.LLM_MODEL, temperature=config.LLM_TEMP
 
 ### 2. Optional Multi-Provider Configuration
 
-The repository ships with an Ollama-first implementation. Use this section if you want to extend `project/core/rag_system.py` into a provider factory.
+The repository ships with an Ollama-first implementation. Use this section if you want to extend `greenspec/core/rag_system.py` into a provider factory.
 
 This approach allows you to maintain multiple provider configurations and switch between them easily.
 
@@ -270,7 +270,7 @@ export ANTHROPIC_API_KEY="your-anthropic-key"
 export GOOGLE_API_KEY="your-google-key"
 ```
 
-**Step 3:** Update `project/config.py` with multi-provider configuration
+**Step 3:** Update `greenspec/config.py` with multi-provider configuration
 
 ```python
 # --- Multi-Provider LLM Configuration ---
@@ -298,7 +298,7 @@ LLM_CONFIGS = {
 ACTIVE_LLM_CONFIG = "ollama"
 ```
 
-**Step 4:** Modify `project/core/rag_system.py` in the `initialize()` method
+**Step 4:** Modify `greenspec/core/rag_system.py` in the `initialize()` method
 
 Replace the existing LLM initialization with:
 
@@ -361,7 +361,7 @@ ACTIVE_LLM_CONFIG = "google"  # Switch to Gemini Pro
 
 **Why change?** Trade-offs between speed, cost, and quality.
 
-**Step 1:** Update `project/config.py`
+**Step 1:** Update `greenspec/config.py`
 
 ```python
 # Example: Faster, smaller model
@@ -383,7 +383,7 @@ SPARSE_MODEL = "Qdrant/bm25"  # Usually no need to change
 
 ⚠️ **Important:** Changing embeddings requires re-indexing. In the educational UI, use **Clear All**, restart if the old collection prevents startup, then upload the documents again.
 
-**Implementation Details** (in `project/db/vector_db_manager.py`):
+**Implementation Details** (in `greenspec/db/vector_db_manager.py`):
 
 ```python
 from langchain_huggingface import HuggingFaceEmbeddings
@@ -413,7 +413,7 @@ self.__sparse_embeddings = FastEmbedSparse(model_name=config.SPARSE_MODEL)
 
 > **Validation tool:** Use 🐿️ [**Chunky**](https://github.com/GiovanniPasq/chunky) to clean Markdown, inspect chunks, compare chunking strategies, and enrich metadata before re-indexing.
 
-**Step 1:** Update chunk sizes in `project/config.py`
+**Step 1:** Update chunk sizes in `greenspec/config.py`
 
 ```python
 # For short, factual queries (e.g., technical documentation)
@@ -429,7 +429,7 @@ MAX_PARENT_SIZE = 8000
 # MAX_PARENT_SIZE = 15000
 ```
 
-**Step 2 (Optional):** Replace the splitter in `project/document_chunker.py`
+**Step 2 (Optional):** Replace the splitter in `greenspec/document_chunker.py`
 
 **Default (Character-based):**
 ```python
@@ -476,7 +476,7 @@ The chunker enforces `MAX_PARENT_SIZE`, deduplicates merged header metadata, and
 
 ### 5. Agent Configuration
 
-Tune agent behavior in `project/config.py`:
+Tune agent behavior in `greenspec/config.py`:
 ```python
 # Hard limits to prevent infinite loops
 MAX_TOOL_CALLS = 8       # Maximum tool calls per agent run
@@ -543,7 +543,7 @@ For a conceptual tracing guide and platform context, see [`notebooks/observabili
 
 ### Customizing the RAG Agent
 
-**Location:** `project/rag_agent/`
+**Location:** `greenspec/rag_agent/`
 
 **Add/Remove Nodes:** Edit `graph.py` and `nodes.py`
 
@@ -586,16 +586,16 @@ This pattern allows the agent to either request clarification from the user or f
 **Vector Database:**
 - Default: Local Qdrant
 - Alternatives: Remote Qdrant Cloud, Pinecone, Weaviate
-- Edit: `project/db/vector_db_manager.py`
+- Edit: `greenspec/db/vector_db_manager.py`
 
 **Parent Store:**
 - Default: JSON file
 - Alternatives: PostgreSQL, MongoDB, S3
-- Edit: `project/db/parent_store_manager.py`
+- Edit: `greenspec/db/parent_store_manager.py`
 
 ### Extending the UI
 
-**Location:** `project/ui/gradio_app.py`
+**Location:** `greenspec/ui/gradio_app.py`
 
 Add runtime settings, admin panels, or analytics:
 ```python
@@ -613,7 +613,7 @@ with gr.Accordion("Advanced Settings", open=False):
 #### Build and Run
 ```bash
 # Build image
-docker build -t agentic-rag -f project/Dockerfile .
+docker build -t agentic-rag -f greenspec/Dockerfile .
 
 # Run container
 docker run --name rag-assistant -p 7860:7860 agentic-rag

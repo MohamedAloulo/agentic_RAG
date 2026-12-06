@@ -38,7 +38,7 @@ done
 
 ollama pull granite4.1:8b || true
 
-cd project
+cd greenspec
 python app.py
 EOF
 

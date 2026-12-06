@@ -1,0 +1,81 @@
+"""Build the chat model for the agent: Gemini (default) or a local Ollama model.
+
+The Gemini API key is read from the server environment (GOOGLE_API_KEY, usually from
+greenspec/.env) only here, wrapped in a SecretStr, and never stored in config, logged,
+put in a prompt, or returned to a client.
+"""
+
+from __future__ import annotations
+
+import os
+
+from pydantic import SecretStr
+
+import config
+
+PROVIDERS = ("gemini", "ollama")
+
+
+class LLMConfigError(RuntimeError):
+    """The chat model cannot be built from the current settings. Messages never contain secrets."""
+
+
+def provider() -> str:
+    name = config.LLM_PROVIDER.strip().lower()
+    if name not in PROVIDERS:
+        raise LLMConfigError(f"LLM_PROVIDER must be one of {', '.join(PROVIDERS)} (got {name!r}).")
+    return name
+
+
+def model_name() -> str:
+    return config.GEMINI_MODEL if provider() == "gemini" else config.LLM_MODEL
+
+
+def _gemini_key() -> SecretStr:
+    key = os.environ.get("GOOGLE_API_KEY", "").strip()
+    if not key:
+        raise LLMConfigError("GOOGLE_API_KEY is not set on the server (put it in greenspec/.env "
+                             "or the environment). The chat agent stays off until it is.")
+    return SecretStr(key)
+
+
+def check_config() -> None:
+    """Raise LLMConfigError if the chat model cannot be built (cheap, no network)."""
+    if provider() == "gemini":
+        _gemini_key()
+
+
+def _rate_limiter(rpm: int):
+    """Pace calls so that no 60 s window holds more than `rpm` of them: a burst of a few,
+    then a steady refill. Calls wait instead of failing with 429 RESOURCE_EXHAUSTED."""
+    if rpm <= 0:
+        return None
+    from langchain_core.rate_limiters import InMemoryRateLimiter
+
+    burst = max(1, min(5, rpm // 3))
+    return InMemoryRateLimiter(requests_per_second=max(rpm - burst, 1) / 60,
+                               check_every_n_seconds=0.2, max_bucket_size=burst)
+
+
+def build_llm():
+    """Return a LangChain chat model with tool calling and structured output."""
+    if provider() == "gemini":
+        from langchain_google_genai import ChatGoogleGenerativeAI
+
+        return ChatGoogleGenerativeAI(
+            model=config.GEMINI_MODEL,
+            api_key=_gemini_key(),
+            temperature=config.LLM_TEMPERATURE,
+            max_retries=config.LLM_MAX_RETRIES,
+            timeout=config.LLM_TIMEOUT_S,
+            rate_limiter=_rate_limiter(config.GEMINI_RPM),
+        )
+
+    from langchain_ollama import ChatOllama
+
+    return ChatOllama(
+        model=config.LLM_MODEL,
+        base_url=config.OLLAMA_BASE_URL,
+        temperature=config.LLM_TEMPERATURE,
+        seed=config.LLM_SEED,
+    )

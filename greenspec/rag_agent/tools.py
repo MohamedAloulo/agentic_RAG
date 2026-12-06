@@ -2,6 +2,7 @@ from langchain_core.tools import tool
 import config
 from db.parent_store_manager import ParentStoreManager
 from core.execution_logger import log_error, log_tool_end, log_tool_start
+from rag_agent.data_tools import DATA_TOOLS
 
 class ToolFactory:
     
@@ -81,8 +82,8 @@ class ToolFactory:
             return output
     
     def create_tools(self) -> list:
-        """Create and return the list of tools."""
+        """Retrieval tools (the paper, the data dictionary) + data tools (every number)."""
         search_tool = tool("search_child_chunks")(self._search_child_chunks)
         retrieve_tool = tool("retrieve_parent_chunks")(self._retrieve_parent_chunks)
         
-        return [search_tool, retrieve_tool]
+        return [search_tool, retrieve_tool, *DATA_TOOLS]

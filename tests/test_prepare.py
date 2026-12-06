@@ -4,7 +4,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-DATA = Path(__file__).resolve().parents[1] / "project" / "data" / "clean"
+DATA = Path(__file__).resolve().parents[1] / "greenspec" / "data" / "clean"
 
 
 @pytest.fixture(scope="module")

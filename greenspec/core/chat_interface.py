@@ -1,6 +1,6 @@
 import json
 import re
-from langchain_core.messages import HumanMessage, AIMessageChunk, ToolMessage
+from langchain_core.messages import AIMessage, HumanMessage, AIMessageChunk, ToolMessage
 from core.execution_logger import log_chat_end, log_chat_start, log_error
 
 SYSTEM_NODES = {"summarize_history", "rewrite_query"}
@@ -61,7 +61,7 @@ class ChatInterface:
 
     def _handle_system_node(self, chunk, node, response_messages, system_node_buffer):
         """Update (or create) the collapsible system-node message and surface any clarification."""
-        system_node_buffer[node] = system_node_buffer.get(node, "") + chunk.content
+        system_node_buffer[node] = system_node_buffer.get(node, "") + chunk.text
         buffer = system_node_buffer[node]
         title  = SYSTEM_NODE_CONFIG[node]["title"]
         content = format_rewrite_content(buffer) if node == "rewrite_query" else buffer
@@ -99,8 +99,8 @@ class ChatInterface:
         """Fill in the tool result inside the matching collapsible message."""
         idx = active_tool_calls.get(chunk.tool_call_id)
         if idx is not None:
-            preview = str(chunk.content)[:300]
-            suffix  = "\n..." if len(str(chunk.content)) > 300 else ""
+            preview = chunk.text[:300]
+            suffix  = "\n..." if len(chunk.text) > 300 else ""
             response_messages[idx]["content"] = f"```\n{preview}{suffix}\n```"
 
     def _handle_llm_token(self, chunk, node, response_messages):
@@ -108,7 +108,7 @@ class ChatInterface:
         last = response_messages[-1] if response_messages else None
         if not (last and last.get("role") == "assistant" and "metadata" not in last):
             response_messages.append(make_message(""))
-        response_messages[-1]["content"] += chunk.content
+        response_messages[-1]["content"] += chunk.text
 
     def chat(self, message, history):
         """Generator that streams Gradio chat message dicts."""
@@ -134,7 +134,7 @@ class ChatInterface:
             for chunk, metadata in self.rag_system.agent_graph.stream(stream_input, config=config, stream_mode="messages"):
                 node = metadata.get("langgraph_node", "")
 
-                if node in SYSTEM_NODES and isinstance(chunk, AIMessageChunk) and chunk.content:
+                if node in SYSTEM_NODES and isinstance(chunk, AIMessageChunk) and chunk.text:
                     self._handle_system_node(chunk, node, response_messages, system_node_buffer)
 
                 elif hasattr(chunk, "tool_calls") and chunk.tool_calls:
@@ -143,7 +143,7 @@ class ChatInterface:
                 elif isinstance(chunk, ToolMessage):
                     self._handle_tool_result(chunk, response_messages, active_tool_calls)
 
-                elif isinstance(chunk, AIMessageChunk) and chunk.content and node in FINAL_RESPONSE_NODES:
+                elif isinstance(chunk, AIMessageChunk) and chunk.text and node in FINAL_RESPONSE_NODES:
                     self._handle_llm_token(chunk, node, response_messages)
 
                 else:
@@ -157,6 +157,43 @@ class ChatInterface:
         except Exception as e:
             log_error("chat", e)
             yield f"❌ Error: {str(e)}"
+
+    def ask(self, thread_id: str, message: str) -> dict:
+        """Blocking, API-friendly turn: one user message in, one answer out.
+
+        Returns {"answer", "needs_clarification", "question"}. When the agent needs a
+        missing constraint (for example the quality floor), the graph pauses before
+        request_clarification: needs_clarification is True, `question` holds what to
+        ask, and the user's next message on the same thread_id resumes the graph.
+        """
+        if not self.rag_system.agent_graph:
+            raise RuntimeError("The agent is not initialized.")
+        message = message.strip()
+        if not message:
+            raise ValueError("message is empty.")
+
+        graph = self.rag_system.agent_graph
+        config = self.rag_system.get_config(thread_id)
+        paused = bool(graph.get_state(config).next)
+        log_chat_start(message, thread_id, paused)
+
+        if paused:
+            # The previous turn asked a clarification: the reply goes into the same state.
+            graph.update_state(config, {"messages": [HumanMessage(content=message)]})
+            graph.invoke(None, config=config)
+        else:
+            graph.invoke({"messages": [HumanMessage(content=message)]}, config=config)
+
+        state = graph.get_state(config)
+        log_chat_end(getattr(state, "values", state))
+        messages = state.values.get("messages", [])
+        last_ai = next((m for m in reversed(messages) if isinstance(m, AIMessage) and m.text.strip()), None)
+        text = last_ai.text.strip() if last_ai else ""
+
+        if state.next:  # paused before request_clarification
+            question = text or "Could you give more details?"
+            return {"answer": question, "needs_clarification": True, "question": question}
+        return {"answer": text or "No answer was generated.", "needs_clarification": False, "question": None}
 
     def clear_session(self):
         self.rag_system.reset_thread()

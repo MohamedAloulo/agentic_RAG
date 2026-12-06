@@ -1,0 +1,44 @@
+# GreenSpec demo spec: one app, three LLM features.
+# Each role fills only its own block: business, design, dev.
+# Rough check on the raw CSV: ~4,200 kg CO2e/year in total, ~97 % less energy than
+# GPT-5 (high) for everything. Confirm once prepare.py has produced the Parquet files.
+
+project: Acme support app
+baseline_model: GPT-5 (high)
+budget:
+  max_co2_kg_per_year: 5000         # business: carbon budget for the whole spec
+
+use_cases:
+  - id: faq_bot
+    description: Answers simple customer questions in the help widget.
+    business:
+      requests_per_day: 50000
+      min_quality: 0.70             # share of the best model's score for this task (0-1)
+    design:
+      answer_length: Short          # Short | Medium | Long
+      max_response_s: 15            # full answer, not just first token
+    dev:
+      task: general                 # general|reasoning|coding|agentic|instruction|long_context|factual
+      reasoning_level: any          # any|default|minimal|low|medium|high
+
+  - id: contract_summary
+    description: Summarises uploaded customer contracts for the legal team.
+    business:
+      requests_per_day: 2000
+      min_quality: 0.85
+    design:
+      answer_length: Long
+      max_response_s: 60
+    dev:
+      task: long_context
+
+  - id: code_assistant
+    description: Helps internal developers write and review code.
+    business:
+      requests_per_day: 10000
+      min_quality: 0.90
+    design:
+      answer_length: Medium
+    dev:
+      task: coding
+      allowed_providers: [OpenAI, Anthropic, Google]
