@@ -7,7 +7,7 @@ It works without Ollama.
 | File | What it does |
 |---|---|
 | `engine.py` | Picks models and computes footprints from the cleaned Parquet files |
-| `spec.py` | Validates the spec (`examples/spec.yaml`) that business, design and dev fill in |
+| `spec.py` | Validates the spec (`examples/spec.yaml`) that business, design and dev fill in. Guide: [SPEC.md](SPEC.md) |
 | `evaluate.py`, `cli.py` | *Next:* spec → report, `routing.yaml`, CI exit codes |
 
 Imports assume `greenspec/` is on `sys.path` (pytest does this through `pyproject.toml`):
@@ -141,6 +141,8 @@ Bad input (unknown task, length, reasoning level, `min_quality` outside (0, 1]) 
 ---
 
 ## 6. The spec: `spec.py`
+
+Full guide for the people who write specs (every field, realistic values, error messages): [SPEC.md](SPEC.md).
 
 ```yaml
 project: Acme support app
