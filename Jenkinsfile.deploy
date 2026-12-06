@@ -1,0 +1,20 @@
+pipeline {
+    agent none
+    options {
+        skipDefaultCheckout()
+        disableConcurrentBuilds()
+    }
+    stages {
+        stage('Deploy main') {
+            when {
+                beforeAgent true
+                branch 'main'
+            }
+            agent { label 'greenspec-deploy' }
+            steps {
+                checkout scm
+                sh 'sh scripts/deploy.sh "build-$BUILD_NUMBER"'
+            }
+        }
+    }
+}

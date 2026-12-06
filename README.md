@@ -40,3 +40,35 @@ Prerequisites: Python 3.11+, [uv](https://docs.astral.sh/uv/), and [Ollama](http
 ## License
 
 MIT. See [LICENSE](LICENSE). Based on the open-source *agentic-rag-for-dummies* project; keep the original copyright notice.
+
+## Docker and Jenkins
+
+Run the frontend and API together with
+`docker compose up --build --wait`. Open http://127.0.0.1:8080 for
+the frontend or http://127.0.0.1:8000/docs for the API. The API image
+prepares the checked-in CSV during the build. To verify the deployment,
+run `sh scripts/smoke-test.sh`. It checks liveness, data readiness, the
+example spec, and Prometheus metrics through the frontend proxy.
+
+The chat agent uses Gemini by default. Copy `greenspec/.env.example` to
+`greenspec/.env` on the Docker host and set `GOOGLE_API_KEY`; Compose
+passes it to the API container at run time and it is never copied into an
+image. Without it, everything except `/chat` works. To use a local model
+instead, set `LLM_PROVIDER=ollama` in that file, start Compose with
+`--profile ollama`, and pull the model with
+`docker compose exec ollama ollama pull granite4.1:8b`. On the deployment
+agent, keep `greenspec/.env` on the host (or provide `GOOGLE_API_KEY`
+through a Jenkins credential), never in the repository.
+
+Create two Jenkins Multibranch Pipeline jobs with script paths
+`Jenkinsfile` and `Jenkinsfile.deploy`. CI agents need Python 3.13
+available to uv, Node, npm, and Docker Compose. The deployment job
+runs on the agent labeled `greenspec-deploy` and only deploys `main`.
+Use a persistent Docker host for this agent so the previous release's
+images are available for rollback. Configure the main CI job to run
+before deployment. Prometheus metrics are served at `/metrics` on the
+API.
+
+If Docker has exhausted its automatic address pools, set
+`GREENSPEC_NETWORK_SUBNET` to a subnet that does not overlap any existing
+network before running Compose.
