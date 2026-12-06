@@ -46,7 +46,7 @@ def test_report_follows_contract():
     uc = r["use_cases"][0]
     assert set(uc) >= {"id", "decision", "alternatives", "footprint_year", "baseline_year", "savings_pct"}
     assert set(uc["footprint_year"]) >= {"energy_kwh", "carbon_kg", "water_l", "range_pct"}
-    assert set(r["totals"]) >= {"footprint_year", "baseline_year", "savings_pct", "equivalents"}
+    assert set(r["totals"]) >= {"footprint_year", "baseline_year", "savings_pct", "saved_year", "per_1k_requests"}
     assert set(r["budget"]) == {"max_co2_kg_per_year", "actual_co2_kg_per_year", "passed"}
     assert r["snapshot_date"] == "2026-11-18"
     json.dumps(r)  # serialisable as is

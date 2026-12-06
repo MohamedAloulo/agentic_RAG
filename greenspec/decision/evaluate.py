@@ -123,9 +123,6 @@ def evaluate_spec(spec: Spec | dict | str | Path, days: int = 365) -> dict:
         "saved_year": saved,
         "per_1k_requests": _per_1k({**fp_total, "requests": requests}),
         "baseline_per_1k_requests": _per_1k({**base_total, "requests": requests}),
-        # What the savings equal in everyday terms (the pitch), and what the remaining footprint equals.
-        "equivalents": engine.to_equivalents(saved),
-        "footprint_equivalents": engine.to_equivalents(fp_total),
     }
 
     max_co2 = spec.budget.max_co2_kg_per_year if spec.budget else None
@@ -240,13 +237,6 @@ def to_markdown(report: dict) -> str:
         "",
         f"Range on the GreenSpec footprint: ± {t['footprint_year']['range_pct']} % (mean ± std of the measurements).",
     ]
-    eq = t["equivalents"]
-    if eq:
-        lines += ["", "**The savings equal, per year:** " + ", ".join(
-            f"{_fmt(eq[k])} {label}" for k, label in (
-                ("households", "households' electricity"), ("cars", "gasoline cars"),
-                ("flights", "transatlantic flights"), ("pools", "Olympic pools of water"),
-            ) if k in eq)]
     lines += ["", "## routing.yaml", "", "```yaml", report["routing_yaml"].rstrip(), "```", ""]
     return "\n".join(lines)
 

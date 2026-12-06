@@ -61,7 +61,7 @@ def test_footprint_tool():
     out = footprint_at_scale.invoke({"model": "Mid Pro", "answer_length": "Medium", "requests_per_day": 50000})
     fp = engine.footprint("Mid Pro", "Medium", 50000)
     assert f"{fp['energy_kwh']:,.0f} kWh" in out
-    assert "Equals:" in out
+    assert "Baseline GPT-5 (high)" in out
 
 
 def test_eco_ranking_tool():

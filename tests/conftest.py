@@ -34,14 +34,6 @@ MODELS = [
 ]
 LENGTH_FACTOR = {"Short": 0.4, "Medium": 1.0, "Long": 1.6}
 
-EQUIVALENTS = {
-    "household_mwh": {"value": 1.095, "label": "household energy per year"},
-    "university_mwh": {"value": 1202.0, "label": "university energy per year"},
-    "car_tons": {"value": 4.6, "label": "gasoline car per year"},
-    "flight_tons": {"value": 504.0, "label": "transatlantic flight"},
-    "pool_kl": {"value": 2500.0, "label": "olympic swimming pool"},
-    "person_water_kl": {"value": 1.2, "label": "person drinking water per year"},
-}
 
 
 def _rows(date: str, energy_scale: float = 1.0, skip=()):
@@ -81,7 +73,6 @@ def fixture_data_dir(tmp_path):
     latest.to_parquet(tmp_path / "latest.parquet")
     snapshots.to_parquet(tmp_path / "snapshots.parquet")
     models.to_parquet(tmp_path / "models.parquet")
-    (tmp_path / "equivalents.json").write_text(json.dumps(EQUIVALENTS), encoding="utf-8")
 
     previous = engine.data_dir()
     engine.set_data_dir(tmp_path)

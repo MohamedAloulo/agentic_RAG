@@ -54,14 +54,6 @@ def _fp_lines(fp: dict, label: str) -> list[str]:
     ]
 
 
-def _equivalents_line(eq: dict, prefix: str) -> str:
-    parts = []
-    for key, label in (("households", "households' yearly electricity"), ("cars", "gasoline cars per year"),
-                       ("flights", "transatlantic flights"), ("pools", "Olympic pools of water")):
-        if key in eq:
-            parts.append(f"{_n(eq[key])} {label}")
-    return f"{prefix}: " + ", ".join(parts) if parts else ""
-
 
 def _guard(name: str, args: dict, fn):
     log_tool_start(name, args)
@@ -126,10 +118,6 @@ def recommend_model(task: str, answer_length: str, requests_per_day: int, min_qu
             *_fp_lines(cmp["baseline"], f"  Baseline {cmp['baseline_model']}"),
             f"  Savings vs baseline: {sv['energy']}% energy, {sv['carbon']}% carbon, {sv['water']}% water.",
         ]
-        saved = {k: cmp["baseline"][k] - cmp["footprint"][k] for k in ("energy_kwh", "carbon_kg", "water_l")}
-        eq = _equivalents_line(engine.to_equivalents(saved), "  The savings equal")
-        if eq:
-            lines.append(eq)
         return "\n".join(lines)
 
     return _guard("recommend_model", args, run)
@@ -178,7 +166,7 @@ def compare_models(models: Union[list[str], str], answer_length: str, requests_p
 @tool
 def footprint_at_scale(model: str, answer_length: str, requests_per_day: int, days: int = 365) -> str:
     """Footprint of one model at a given volume: kWh, kg CO2e and litres of water, with range,
-    everyday equivalents, and savings vs the baseline (GPT-5 (high)).
+    and savings vs the baseline (GPT-5 (high)).
 
     Args:
         model: exact model name from the dataset, e.g. "Gemini 2.5 Pro (AI Studio)".
@@ -193,7 +181,6 @@ def footprint_at_scale(model: str, answer_length: str, requests_per_day: int, da
         fp, sv = cmp["footprint"], cmp["savings_pct"]
         lines = [_header(answer_length), f"{model} at {requests_per_day:,} requests/day for {days} days:",
                  *_fp_lines(fp, "  Footprint"),
-                 _equivalents_line(fp["equivalents"], "  Equals"),
                  *_fp_lines(cmp["baseline"], f"  Baseline {cmp['baseline_model']}"),
                  f"  Difference vs baseline: {sv['energy']}% energy, {sv['carbon']}% carbon, {sv['water']}% water "
                  "(positive = saving)."]

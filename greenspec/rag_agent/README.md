@@ -44,7 +44,7 @@ cannot skip the question.
 |---|---|---|
 | `recommend_model(task, answer_length, requests_per_day, min_quality, max_response_s, allowed_providers, reasoning_level)` | `engine.recommend` + `compare_to_baseline` | "which model for …" |
 | `compare_models(models, answer_length, requests_per_day?)` | `engine.model_row`, `footprint` | named models side by side, energy ratio |
-| `footprint_at_scale(model, answer_length, requests_per_day, days=365)` | `engine.compare_to_baseline` | one model at a volume, equivalents, vs baseline |
+| `footprint_at_scale(model, answer_length, requests_per_day, days=365)` | `engine.compare_to_baseline` | one model at a volume, vs baseline |
 | `eco_ranking(task, answer_length, top=10)` | `engine.eco_ranking` | most eco-efficient models |
 | `search_child_chunks`, `retrieve_parent_chunks` | Qdrant | the paper and the data dictionary, for method questions |
 

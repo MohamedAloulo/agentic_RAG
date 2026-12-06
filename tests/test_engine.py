@@ -7,8 +7,6 @@ import pytest
 
 import config
 from decision import engine
-from conftest import EQUIVALENTS
-
 pytestmark = pytest.mark.usefixtures("fixture_data_dir")
 
 
@@ -120,13 +118,6 @@ def test_footprint_is_per_query_times_volume(latest_df):
     assert fp["energy_kwh_high"] == pytest.approx((row["energy_wh"] + row["energy_wh_std"]) * n / 1000)
     assert fp["range_pct"] == pytest.approx(20.0)  # water std is 20 % in the fixture, the widest
 
-
-def test_equivalents_divide_by_factors():
-    fp = engine.footprint("GPT-5 (high)", "Medium", 1_000_000)
-    eq = fp["equivalents"]
-    assert eq["households"] == pytest.approx(fp["energy_kwh"] / 1000 / EQUIVALENTS["household_mwh"]["value"])
-    assert eq["cars"] == pytest.approx(fp["carbon_kg"] / 1000 / EQUIVALENTS["car_tons"]["value"])
-    assert eq["pools"] == pytest.approx(fp["water_l"] / 1000 / EQUIVALENTS["pool_kl"]["value"])
 
 
 def test_compare_to_baseline_savings(latest_df):

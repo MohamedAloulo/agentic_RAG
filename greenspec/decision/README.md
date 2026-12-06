@@ -29,7 +29,6 @@ The engine reads the files written by `greenspec/data/prepare.py` (Data workstre
 | `greenspec/data/clean/latest.parquet` | every decision (rows of the newest snapshot, 2026-11-18) |
 | `greenspec/data/clean/snapshots.parquet` | `trend()` only |
 | `greenspec/data/clean/models.parquet` | API dropdowns |
-| `greenspec/data/clean/equivalents.json` | everyday equivalents (households, cars, pools…) |
 
 The folder comes from `config.CLEAN_DIR` (env `GREENSPEC_CLEAN_DIR` overrides it).
 Tests call `engine.set_data_dir(path)` to point at a synthetic dataset.
@@ -37,6 +36,9 @@ Tests call `engine.set_data_dir(path)` to point at a synthetic dataset.
 Files are loaded once and cached. If a file is missing, or `latest.parquet` lacks a
 contract column (PLAN.md §3.A), the engine raises `DataNotReady` with the fix.
 `engine.is_ready()` returns `False` instead of raising (used by `GET /ready`).
+
+Everyday equivalents (households, cars, pools…) are out of scope (team decision):
+there is no `equivalents.json`.
 
 Columns the engine relies on in `latest.parquet`:
 `snapshot_date, model, api_id, provider, host, hardware, length, output_tokens,
@@ -110,13 +112,7 @@ With `N = requests_per_day × days`:
 | `water_l` | `water_ml × N / 1000` |
 | `*_low` / `*_high` | `(mean ∓ std) × N / 1000`, low clipped at 0 |
 | `range_pct` | largest `std / mean` of the three, in % |
-| `equivalents` | quantity ÷ factor from `equivalents.json` (see below) |
 
-| Equivalent | = |
-|---|---|
-| `households`, `universities` | energy in MWh ÷ `household_mwh`, `university_mwh` |
-| `cars`, `flights` | carbon in tonnes ÷ `car_tons`, `flight_tons` |
-| `pools`, `people_water` | water in kL ÷ `pool_kl`, `person_water_kl` |
 
 `savings_pct = (baseline − model) / baseline × 100`, at the same length and volume.
 The baseline defaults to `config.BASELINE_MODEL`; pass `baseline_model=` to change it.
@@ -135,7 +131,7 @@ An unknown model raises `UnknownModel`, with close names suggested
 | `model_table(task=None, length=None)` | latest rows for dropdowns and comparison tables; with `task`, one `score` column. |
 | `model_row(model, length)` | the raw latest row. |
 | `snapshot_date()` | `"2026-11-18"`, to print next to every number. |
-| `to_equivalents(fp)`, `savings_pct(fp, base)` | the helpers used above, reused by `evaluate.py` for totals. |
+| `savings_pct(fp, base)` | the helper used above, reused by `evaluate.py` for totals. |
 
 Bad input (unknown task, length, reasoning level, `min_quality` outside (0, 1]) raises `ValueError`.
 
@@ -204,8 +200,6 @@ The report follows the contract in PLAN.md §3.B, with a few extra keys:
 | `use_cases[].per_1k_requests`, `.baseline_per_1k_requests` | the brief's metric: `energy_wh`, `carbon_g`, `water_ml` per 1,000 requests |
 | `totals.footprint_year`, `.baseline_year`, `.savings_pct`, `.per_1k_requests` | the same, summed over the use cases that have a model |
 | `totals.saved_year` | baseline − GreenSpec, in kWh, kg CO₂e and L |
-| `totals.equivalents` | what the **savings** equal per year: `households, universities, cars, flights, pools, people_water` |
-| `totals.footprint_equivalents` | what the remaining footprint equals |
 | `budget` | `max_co2_kg_per_year` (or `null`), `actual_co2_kg_per_year`, `passed` (false if over budget **or** infeasible) |
 | `routing_yaml` | the text of `routing.yaml` |
 
@@ -227,8 +221,7 @@ faq_bot:
 ```
 
 **`report.md`**: status, budget, a decisions table, use cases without a model and why,
-yearly totals vs baseline, the per-1,000-requests metric, the ± range, the equivalents of
-the savings, and the routing config. Meant as a CI artifact or a PR comment.
+yearly totals vs baseline, the per-1,000-requests metric, the ± range, and the routing config. Meant as a CI artifact or a PR comment.
 
 ---
 

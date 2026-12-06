@@ -9,7 +9,6 @@ at another folder (tests use this).
 from __future__ import annotations
 
 import difflib
-import json
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Iterable
@@ -44,15 +43,6 @@ TREND_METRICS = (
     "energy_wh", "carbon_g", "water_ml", "response_time_s", "ttft_p50_s", "tps_p50", *TASKS.values(),
 )
 
-EQUIVALENT_KEYS = {
-    # output key: (factor key in equivalents.json, footprint quantity it divides)
-    "households": ("household_mwh", "energy_mwh"),
-    "universities": ("university_mwh", "energy_mwh"),
-    "cars": ("car_tons", "carbon_t"),
-    "flights": ("flight_tons", "carbon_t"),
-    "pools": ("pool_kl", "water_kl"),
-    "people_water": ("person_water_kl", "water_kl"),
-}
 
 
 # --- Errors -----------------------------------------------------------------
@@ -115,19 +105,10 @@ def models() -> pd.DataFrame:
     return _read_parquet("models")
 
 
-def equivalents() -> dict:
-    if "equivalents" not in _cache:
-        path = _data_dir / "equivalents.json"
-        if not path.exists():
-            raise DataNotReady(f"{path} not found. Run `uv run python greenspec/data/prepare.py` first.")
-        _cache["equivalents"] = json.loads(path.read_text(encoding="utf-8"))
-    return _cache["equivalents"]  # type: ignore[return-value]
-
 
 def is_ready() -> bool:
     try:
         latest()
-        equivalents()
         return True
     except DataNotReady:
         return False
@@ -313,7 +294,7 @@ def recommend(task: str, length: str, min_quality: float, max_response_s: float 
 
 
 def footprint(model: str, length: str, requests_per_day: float, days: int = 365) -> dict:
-    """Yearly (or `days`) footprint at this volume, with a (mean +/- std) x N range and equivalents."""
+    """Yearly (or `days`) footprint at this volume, with a (mean +/- std) x N range."""
     if requests_per_day < 0:
         raise ValueError("requests_per_day must be >= 0.")
     row = model_row(model, length)
@@ -330,7 +311,6 @@ def footprint(model: str, length: str, requests_per_day: float, days: int = 365)
         out[f"{name}_low"] = max(mean - std, 0.0)
         out[f"{name}_high"] = mean + std
     out["range_pct"] = _range_pct(out)
-    out["equivalents"] = to_equivalents(out)
     return out
 
 
@@ -339,21 +319,6 @@ def _range_pct(fp: dict) -> float:
     pcts = [(fp[f"{k}_high"] - fp[k]) / fp[k] * 100 for k in ("energy_kwh", "carbon_kg", "water_l") if fp[k] > 0]
     return round(max(pcts), 1) if pcts else 0.0
 
-
-def to_equivalents(fp: dict) -> dict:
-    """Everyday equivalents for a footprint dict with energy_kwh / carbon_kg / water_l."""
-    factors = equivalents()
-    amounts = {
-        "energy_mwh": fp["energy_kwh"] / 1000,
-        "carbon_t": fp["carbon_kg"] / 1000,
-        "water_kl": fp["water_l"] / 1000,
-    }
-    out = {}
-    for key, (factor_key, quantity) in EQUIVALENT_KEYS.items():
-        factor = factors.get(factor_key, {}).get("value")
-        if factor:
-            out[key] = amounts[quantity] / factor
-    return out
 
 
 def savings_pct(fp: dict, base: dict) -> dict:
