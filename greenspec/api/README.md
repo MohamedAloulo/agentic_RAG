@@ -21,7 +21,7 @@ Interactive docs: http://localhost:8000/docs (Swagger) and http://localhost:8000
 | `GREENSPEC_DOWNLOAD_PAPER` | `true` | let the agent download the paper from arXiv when it is missing from `knowledge/` |
 | `LLM_PROVIDER` | `gemini` | chat model provider: `gemini` or `ollama` (local, no key) |
 | `GEMINI_MODEL` | `gemini-3.5-flash-lite` | Gemini model id |
-| `GOOGLE_API_KEY` | (none) | **server secret**, see [Gemini API key](#gemini-api-key). Without it `/chat` returns 503 with "GOOGLE_API_KEY is not set"; everything else works |
+| `GOOGLE_API_KEY_FILE` | `greenspec/secrets/google_api_key` (Docker: `/run/secrets/google_api_key`) | file holding the Gemini key, a **server secret**, see [Gemini API key](#gemini-api-key). Without it `/chat` returns 503 with "API key is not set"; everything else works. `GOOGLE_API_KEY` (env) is only a fallback |
 | `LLM_TIMEOUT_S`, `LLM_MAX_RETRIES` | `60`, `2` | per-call timeout and retries for Gemini |
 | `GREENSPEC_CHAT_RATE_LIMIT` | `20` | `/chat` messages per minute per client IP (`0` = no limit); above it, `429` with `Retry-After` |
 | `LLM_MODEL`, `OLLAMA_BASE_URL` | `granite4.1:8b`, `http://localhost:11434` | with `LLM_PROVIDER=ollama`: the model and where Ollama runs |
@@ -36,18 +36,22 @@ The app starts even when the data files are missing: `/health` stays 200, `/read
 
 The key is a server secret. The browser only talks to this API; the API calls Gemini.
 
-- Put it in `greenspec/.env` (`GOOGLE_API_KEY=...`). The file is gitignored
-  (`tests/test_security.py` checks it) and excluded from Docker images by `.dockerignore`.
-  In production pass it as an environment variable or a Docker/Kubernetes secret instead.
+- Put it alone in `greenspec/secrets/google_api_key` (one line). The folder is gitignored
+  and excluded from Docker images by `.dockerignore` (`tests/test_security.py` checks both).
+- In Docker it is a **Docker secret**: Compose mounts that file read-only at
+  `/run/secrets/google_api_key`. It is not an environment variable, so `docker inspect`
+  and `docker compose config` don't show it. `scripts/deploy.sh` creates an empty file if
+  it is missing (otherwise Docker would create a directory in its place).
 - Never give it to the frontend: no `VITE_*` variable, no endpoint returns it.
 - It is read only in `rag_agent/llm.py`, held as a `SecretStr`, and never logged.
 - Errors from the provider (which can quote a request URL with `key=...`) never reach a
   client: `/chat` answers `503` with a generic message and an error id, and the details go
   to the server log under that id, with the key and any `AIza...` string replaced by
-  `[REDACTED]` ([`security.py`](security.py), a filter on every log handler).
+  `[REDACTED]` ([`security.py`](security.py), a filter on every log handler that keeps
+  each record's arguments, so uvicorn's access log still formats).
 - `/chat` is rate-limited per client IP so nobody can burn the quota. Behind a reverse
   proxy, start uvicorn with `--proxy-headers --forwarded-allow-ips=<proxy ip>` so the limit
-  sees the real client address.
+  sees the real client address (the Docker image does this behind nginx).
 - In Google AI Studio, restrict the key to the Generative Language API and set a quota.
 
 ## Endpoints

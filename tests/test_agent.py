@@ -212,3 +212,23 @@ def test_edited_knowledge_note_is_reindexed(tmp_path, monkeypatch):
     assert deleted == [("c", "methodology.md")]
     assert sorted(p.stem for p in (tmp_path / "parents").iterdir()) == ["methodology_extra_p0"]
     assert not (manager.markdown_dir / "methodology.md").exists()
+
+
+def test_data_dictionary_not_rewritten_when_unchanged(tmp_path, monkeypatch):
+    """In Docker the copy in knowledge/ can be read-only: don't write it if it's identical."""
+    from scripts import ingest_knowledge as ik
+
+    src = tmp_path / "data_dictionary.md"
+    src.write_text("columns", encoding="utf-8")
+    kdir = tmp_path / "knowledge"
+    kdir.mkdir()
+    (kdir / "data_dictionary.md").write_text("columns", encoding="utf-8")
+    monkeypatch.setattr(ik, "DATA_DICTIONARY", src)
+    monkeypatch.setattr(ik, "knowledge_dir", lambda: kdir)
+    writes = []
+    monkeypatch.setattr(ik.shutil, "copyfile", lambda a, b: writes.append(b))
+    ik.copy_data_dictionary()
+    assert writes == []
+    src.write_text("columns v2", encoding="utf-8")
+    ik.copy_data_dictionary()
+    assert writes == [kdir / "data_dictionary.md"]

@@ -50,15 +50,17 @@ prepares the checked-in CSV during the build. To verify the deployment,
 run `sh scripts/smoke-test.sh`. It checks liveness, data readiness, the
 example spec, and Prometheus metrics through the frontend proxy.
 
-The chat agent uses Gemini by default. Copy `greenspec/.env.example` to
-`greenspec/.env` on the Docker host and set `GOOGLE_API_KEY`; Compose
-passes it to the API container at run time and it is never copied into an
-image. Without it, everything except `/chat` works. To use a local model
+The chat agent uses Gemini by default. On the Docker host, put the key alone
+in `greenspec/secrets/google_api_key` (gitignored). Compose mounts it as a
+Docker secret at `/run/secrets/google_api_key`: it is never copied into an
+image or exposed as an environment variable. Optional non-secret settings go
+in `greenspec/.env` (copy `greenspec/.env.example`). Without the key,
+everything except `/chat` works. To use a local model
 instead, set `LLM_PROVIDER=ollama` in that file, start Compose with
 `--profile ollama`, and pull the model with
 `docker compose exec ollama ollama pull granite4.1:8b`. On the deployment
-agent, keep `greenspec/.env` on the host (or provide `GOOGLE_API_KEY`
-through a Jenkins credential), never in the repository.
+agent, keep `greenspec/secrets/google_api_key` on the host (or write it from
+a Jenkins credential before deploying), never in the repository.
 
 Create two Jenkins Multibranch Pipeline jobs with script paths
 `Jenkinsfile` and `Jenkinsfile.deploy`. CI agents need Python 3.13

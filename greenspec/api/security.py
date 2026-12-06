@@ -26,12 +26,23 @@ _PATTERNS = [
 log = logging.getLogger("greenspec.security")
 
 
+def _secret_values() -> list[str]:
+    """Secret values to hide: the secret env vars and the key in its secret file."""
+    values = [os.environ.get(name, "").strip() for name in SECRET_ENV_VARS]
+    try:
+        import config
+        from rag_agent.llm import read_key_file
+
+        values.append(read_key_file(config.GOOGLE_API_KEY_FILE))
+    except Exception:  # redaction must never fail
+        pass
+    return [v for v in values if len(v) >= 8]
+
+
 def redact(text: object) -> str:
     out = str(text)
-    for name in SECRET_ENV_VARS:
-        value = os.environ.get(name, "").strip()
-        if len(value) >= 8:
-            out = out.replace(value, "[REDACTED]")
+    for value in _secret_values():
+        out = out.replace(value, "[REDACTED]")
     out = _PATTERNS[0].sub("[REDACTED]", out)
     for pattern in _PATTERNS[1:]:
         out = pattern.sub(lambda m: m.group(1) + "[REDACTED]", out)
@@ -39,16 +50,26 @@ def redact(text: object) -> str:
 
 
 class RedactingFilter(logging.Filter):
+    """Redact the message template and each argument in place.
+
+    `record.args` keeps its shape: some formatters (uvicorn's access log) unpack it.
+    """
+
     def filter(self, record: logging.LogRecord) -> bool:
-        message = record.getMessage()
-        clean = redact(message)
+        if isinstance(record.msg, str):
+            record.msg = redact(record.msg)
+        if isinstance(record.args, tuple):
+            record.args = tuple(redact(a) if isinstance(a, str) else a for a in record.args)
+        elif isinstance(record.args, dict):
+            record.args = {k: redact(v) if isinstance(v, str) else v for k, v in record.args.items()}
         if record.exc_info:
             # Render the traceback now so it can be redacted too.
             text = logging.Formatter().formatException(record.exc_info)
             record.exc_info, record.exc_text = None, None
-            clean = f"{clean}\n{redact(text)}"
-        if clean != message or record.args:
-            record.msg, record.args = clean, None
+            text = redact(text)
+            if record.args:  # the message is still a %-template: keep the traceback literal
+                text = text.replace("%", "%%")
+            record.msg = f"{record.msg}\n{text}"
         return True
 
 

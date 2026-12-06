@@ -37,7 +37,7 @@ def _reset_agent_and_limiter():
 def test_missing_key_is_a_clear_config_error(monkeypatch):
     monkeypatch.delenv("GOOGLE_API_KEY", raising=False)
     monkeypatch.setattr(config, "LLM_PROVIDER", "gemini")
-    with pytest.raises(llm.LLMConfigError, match="GOOGLE_API_KEY is not set"):
+    with pytest.raises(llm.LLMConfigError, match="API key is not set"):
         llm.check_config()
 
 
@@ -131,8 +131,8 @@ def test_missing_key_reason_is_shown(monkeypatch):
     agent.set_chat_for_tests(None)
     monkeypatch.setattr(agent, "_load", lambda: llm.check_config())
     with TestClient(app) as client:
-        assert "GOOGLE_API_KEY is not set" in client.post("/chat", json={"message": "hi"}).json()["detail"]
-        assert "GOOGLE_API_KEY is not set" in client.get("/chat/status").json()["error"]
+        assert "API key is not set" in client.post("/chat", json={"message": "hi"}).json()["detail"]
+        assert "API key is not set" in client.get("/chat/status").json()["error"]
 
 
 def test_no_endpoint_returns_the_key(gemini_key):
@@ -191,10 +191,75 @@ def test_no_key_in_tracked_files():
 
 def test_env_example_has_an_empty_key():
     text = (ROOT / "greenspec" / ".env.example").read_text(encoding="utf-8")
-    assert "GOOGLE_API_KEY=" in text and "LLM_PROVIDER=gemini" in text
+    assert "LLM_PROVIDER=gemini" in text and "greenspec/secrets/google_api_key" in text
 
 
 @pytest.mark.parametrize("folder", [".", "greenspec"])
 def test_dockerignore_excludes_env(folder):
     lines = (ROOT / folder / ".dockerignore").read_text(encoding="utf-8").splitlines()
     assert any(line.strip() in {".env", "**/.env"} for line in lines)
+
+
+# --- the key as a secret file (Docker secret) ---------------------------------------
+
+def test_key_file_is_preferred_over_env(tmp_path, monkeypatch):
+    key_file = tmp_path / "google_api_key"
+    key_file.write_text("AIza" + "F" * 35 + "\n", encoding="utf-8")
+    monkeypatch.setattr(config, "GOOGLE_API_KEY_FILE", str(key_file))
+    monkeypatch.setattr(config, "LLM_PROVIDER", "gemini")
+    monkeypatch.setenv("GOOGLE_API_KEY", "AIza" + "E" * 35)
+    assert llm._gemini_key().get_secret_value() == "AIza" + "F" * 35  # trailing newline stripped
+    monkeypatch.delenv("GOOGLE_API_KEY")
+    llm.check_config()
+
+
+def test_env_var_is_a_fallback(tmp_path, monkeypatch):
+    monkeypatch.setattr(config, "GOOGLE_API_KEY_FILE", str(tmp_path / "missing"))
+    monkeypatch.setenv("GOOGLE_API_KEY", FAKE_KEY)
+    assert llm._gemini_key().get_secret_value() == FAKE_KEY
+
+
+def test_redact_hides_the_value_from_the_key_file(tmp_path, monkeypatch):
+    monkeypatch.delenv("GOOGLE_API_KEY", raising=False)
+    secret = "not-a-google-shape-0123456789"  # no AIza prefix: only the file value can catch it
+    (tmp_path / "k").write_text(secret, encoding="utf-8")
+    monkeypatch.setattr(config, "GOOGLE_API_KEY_FILE", str(tmp_path / "k"))
+    assert secret not in redact(f"error with {secret}")
+
+
+def test_log_filter_keeps_uvicorn_access_args(gemini_key):
+    """uvicorn's access formatter unpacks record.args: the filter must keep the tuple."""
+    import uvicorn.logging
+
+    record = logging.LogRecord("uvicorn.access", logging.INFO, __file__, 1, '%s - "%s %s HTTP/%s" %d',
+                               ("127.0.0.1:5000", "GET", f"/x?key={gemini_key}", "1.1", 200), None)
+    RedactingFilter().filter(record)
+    assert isinstance(record.args, tuple) and len(record.args) == 5
+    line = uvicorn.logging.AccessFormatter("%(client_addr)s %(request_line)s %(status_code)s").format(record)
+    assert "GET" in line and "200" in line and gemini_key not in line
+
+
+def test_log_filter_traceback_with_percent_and_args(gemini_key):
+    try:
+        raise RuntimeError(f"100% broken, key={gemini_key}")
+    except RuntimeError:
+        import sys
+        record = logging.LogRecord("x", logging.ERROR, __file__, 1, "failed: %s", ("call",), sys.exc_info())
+    RedactingFilter().filter(record)
+    text = record.getMessage()
+    assert "failed: call" in text and "100% broken" in text and gemini_key not in text
+
+
+def test_secrets_folder_is_ignored_by_git_and_docker():
+    assert _git("check-ignore", "greenspec/secrets/google_api_key").strip() == "greenspec/secrets/google_api_key"
+    lines = (ROOT / ".dockerignore").read_text(encoding="utf-8").splitlines()
+    assert any(line.strip().rstrip("/") in {"greenspec/secrets", "**/secrets"} for line in lines)
+
+
+def test_compose_mounts_the_key_as_a_secret():
+    import yaml
+    compose = yaml.safe_load((ROOT / "docker-compose.yml").read_text(encoding="utf-8"))
+    api = compose["services"]["api"]
+    assert "google_api_key" in api["secrets"]
+    assert api["environment"]["GOOGLE_API_KEY_FILE"] == "/run/secrets/google_api_key"
+    assert "GOOGLE_API_KEY" not in api["environment"]

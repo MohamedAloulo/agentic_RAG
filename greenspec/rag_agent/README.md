@@ -11,7 +11,7 @@ used to explain the method.
 
 | Provider | Model | Needs |
 |---|---|---|
-| `gemini` (default) | `GEMINI_MODEL`, default `gemini-3.5-flash-lite` | `GOOGLE_API_KEY` on the server (`greenspec/.env`) |
+| `gemini` (default) | `GEMINI_MODEL`, default `gemini-3.5-flash-lite` | the key in `greenspec/secrets/google_api_key` (a Docker secret in Compose) |
 | `ollama` | `LLM_MODEL`, default `granite4.1:8b`, at `OLLAMA_BASE_URL` | a local Ollama; slow on a small GPU |
 
 The key is read only in `llm.py`, as a `SecretStr`. A missing key is an `LLMConfigError`

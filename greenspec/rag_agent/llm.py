@@ -1,8 +1,9 @@
 """Build the chat model for the agent: Gemini (default) or a local Ollama model.
 
-The Gemini API key is read from the server environment (GOOGLE_API_KEY, usually from
-greenspec/.env) only here, wrapped in a SecretStr, and never stored in config, logged,
-put in a prompt, or returned to a client.
+The Gemini API key is read only here, wrapped in a SecretStr, and never stored in config,
+logged, put in a prompt, or returned to a client. It comes from a secret file
+(config.GOOGLE_API_KEY_FILE: greenspec/secrets/google_api_key, or the Docker secret
+/run/secrets/google_api_key); the GOOGLE_API_KEY environment variable is only a fallback.
 """
 
 from __future__ import annotations
@@ -31,11 +32,21 @@ def model_name() -> str:
     return config.GEMINI_MODEL if provider() == "gemini" else config.LLM_MODEL
 
 
+def read_key_file(path: str) -> str:
+    """The key in a secret file, or "" if the file is missing or empty."""
+    try:
+        with open(path, encoding="utf-8") as f:
+            return f.read().strip()
+    except (FileNotFoundError, IsADirectoryError, PermissionError):
+        return ""
+
+
 def _gemini_key() -> SecretStr:
-    key = os.environ.get("GOOGLE_API_KEY", "").strip()
+    key = read_key_file(config.GOOGLE_API_KEY_FILE) or os.environ.get("GOOGLE_API_KEY", "").strip()
     if not key:
-        raise LLMConfigError("GOOGLE_API_KEY is not set on the server (put it in greenspec/.env "
-                             "or the environment). The chat agent stays off until it is.")
+        raise LLMConfigError("The Gemini API key is not set on the server: put it in "
+                             "greenspec/secrets/google_api_key (one line, nothing else). "
+                             "The chat agent stays off until it is.")
     return SecretStr(key)
 
 

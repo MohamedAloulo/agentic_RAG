@@ -5,6 +5,7 @@
 **/.env.*
 !.env.example
 !**/.env.example
+greenspec/secrets
 
 .git
 .venv
